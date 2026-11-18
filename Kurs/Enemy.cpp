@@ -8,7 +8,7 @@ static std::shared_ptr<sf::Texture> sharedEnemyTexture = nullptr;
 
 Enemy::Enemy(float startX, float startY) {
     position = { startX, startY };
-    health = 50; // Умирает с 2 выстрелов (25 урона * 2 = 50)
+    health = 50;
     isAlive = true;
 
     if (!sharedEnemyTexture) {
@@ -22,10 +22,9 @@ Enemy::Enemy(float startX, float startY) {
     sprite.setTexture(*sharedEnemyTexture);
 }
 
-void Enemy::Update(float dt, sf::Vector2f playerPos) {
+void Enemy::Update(float dt, sf::Vector2f playerPos, int map[MAP_HEIGHT][MAP_WIDTH]) {
     if (!isAlive) return;
 
-    // Уменьшаем таймер покраснения
     if (hitTimer > 0.f) hitTimer -= dt;
 
     float dx = playerPos.x - position.x;
@@ -34,8 +33,17 @@ void Enemy::Update(float dt, sf::Vector2f playerPos) {
 
     if (distance > 0.5f) {
         float speed = 1.5f;
-        position.x += (dx / distance) * speed * dt;
-        position.y += (dy / distance) * speed * dt;
+
+        float newX = position.x + (dx / distance) * speed * dt;
+        float newY = position.y + (dy / distance) * speed * dt;
+
+        // �������� �������� �� �������
+        if (map[(int)position.y][(int)newX] != 1) {
+            position.x = newX;
+        }
+        if (map[(int)newY][(int)position.x] != 1) {
+            position.y = newY;
+        }
     }
 }
 
@@ -44,18 +52,19 @@ void Enemy::Draw(sf::RenderWindow& window, sf::Vector2f playerPos, float playerA
 
     float dx = position.x - playerPos.x;
     float dy = position.y - playerPos.y;
+    float distance = std::sqrt(dx * dx + dy * dy);
+
     float angleToEnemy = std::atan2(dy, dx);
     float angleDiff = angleToEnemy - playerAngle;
 
     while (angleDiff > 3.14159f) angleDiff -= 2.0f * 3.14159f;
     while (angleDiff < -3.14159f) angleDiff += 2.0f * 3.14159f;
 
-    if (std::abs(angleDiff) < 3.14159f / 3.f) {
-        float distance = std::sqrt(dx * dx + dy * dy);
+    if (std::abs(angleDiff) < FOV / 2.f + 0.1f) {
         float distCorrected = distance * std::cos(angleDiff);
         if (distCorrected < 0.1f) distCorrected = 0.1f;
 
-        int screenX = (int)((angleDiff / (3.14159f / 3.f) + 1.0f) * (SCREEN_WIDTH / 2.0f));
+        int screenX = (int)((angleDiff / (FOV / 2.f) + 1.0f) * (SCREEN_WIDTH / 2.0f));
 
         if (screenX >= 0 && screenX < SCREEN_WIDTH) {
             float spriteHeight = SCREEN_HEIGHT / distCorrected;
@@ -66,13 +75,8 @@ void Enemy::Draw(sf::RenderWindow& window, sf::Vector2f playerPos, float playerA
             float posY = (SCREEN_HEIGHT / 2.0f) - (100.0f * scale) / 2.0f;
             sprite.setPosition(sf::Vector2f(posX, posY));
 
-            // Меняем цвет на красный, если монстр только что получил урон
-            if (hitTimer > 0.f) {
-                sprite.setColor(sf::Color::Red);
-            }
-            else {
-                sprite.setColor(sf::Color::White);
-            }
+            if (hitTimer > 0.f) sprite.setColor(sf::Color::Red);
+            else sprite.setColor(sf::Color::White);
 
             if (distCorrected < depthBuffer[screenX]) {
                 window.draw(sprite);

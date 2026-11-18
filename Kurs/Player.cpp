@@ -8,7 +8,6 @@ Player::Player() {
     health = MAX_HEALTH;
     ammo = MAX_AMMO;
 
-    // Загружаем текстуры ТОЛЬКО ОДИН РАЗ
     static sf::Texture weaponTex;
     static sf::Texture flashTex;
     static bool loaded = false;
@@ -47,8 +46,14 @@ void Player::Update(float dt, int map[MAP_HEIGHT][MAP_WIDTH]) {
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::A)) { newX -= strafeDx; newY -= strafeDy; }
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::D)) { newX += strafeDx; newY += strafeDy; }
 
-    if (map[(int)position.y][(int)newX] == 0) position.x = newX;
-    if (map[(int)newY][(int)position.x] == 0) position.y = newY;
+    // Проверка границ и проходимости (0 — пол, 2 — выход)
+    if (newX >= 0 && newX < MAP_WIDTH && newY >= 0 && newY < MAP_HEIGHT) {
+        int mapX = (int)newX;
+        int mapY = (int)newY;
+        if (map[mapY][mapX] == 0 || map[mapY][mapX] == 2) position.x = newX;
+        if (map[(int)position.y][(int)newX] == 0 || map[(int)position.y][(int)newX] == 2) position.x = newX;
+        if (map[(int)newY][(int)position.x] == 0 || map[(int)newY][(int)position.x] == 2) position.y = newY;
+    }
 
     if (!canShoot) {
         shootTimer += dt;
@@ -57,8 +62,6 @@ void Player::Update(float dt, int map[MAP_HEIGHT][MAP_WIDTH]) {
             shootTimer = 0.f;
         }
     }
-
-    // Убрали проверку клика отсюда (она теперь в Game.cpp)
 
     if (flashTimer > 0.f) flashTimer -= dt;
 }

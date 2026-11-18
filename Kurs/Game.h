@@ -1,9 +1,11 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include <vector>
+#include <set>
 #include "Constants.h"
 #include "Player.h"
 #include "Enemy.h"
+#include "Pickup.h"
 
 class Game {
 public:
@@ -19,6 +21,7 @@ private:
     int map[MAP_HEIGHT][MAP_WIDTH];
     std::vector<float> depthBuffer;
     std::vector<Enemy> enemies;
+    std::vector<Pickup> pickups;
 
     sf::Font font;
     sf::Text hudText;
@@ -26,11 +29,11 @@ private:
 
     GameState currentState = GameState::Menu;
 
-    // Тексты разделены на заголовки и подсказки
     sf::Text menuTitle;
     sf::Text menuHint;
     sf::Text pauseTitle;
     sf::Text pauseHint;
+    sf::Text gameOverScoreText;
 
     sf::RectangleShape healthBarBg;
     sf::RectangleShape healthBarFill;
@@ -42,4 +45,8 @@ private:
     int menuSelection = 0;
     int pauseSelection = 0;
     int gameOverSelection = 0;
+
+    int score = 0;
+    bool isVictory = false;
+    std::set<int> triggeredZones;
 };
