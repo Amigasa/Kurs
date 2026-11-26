@@ -8,8 +8,8 @@
 #include "Level.h"
 
 // Вся работа со звуком в одном месте.
-//   Музыка:  Resources/Music/<имя>.ogg    (например "menu", "game")
-//   Эффекты: Resources/Sounds/<имя>.wav   (например "shotgun_fire")
+// Музыка:  Resources/Music/<имя>.ogg    (например "menu", "game")
+// Эффекты: Resources/Sounds/<имя>.wav   (например "shotgun_fire")
 // Если файла нет - просто пишется сообщение в консоль и игра идёт дальше без этого звука.
 class AudioManager {
 public:

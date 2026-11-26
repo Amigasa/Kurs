@@ -110,7 +110,7 @@ void Player::Shoot() {
     canShoot = false;
     shootTimer = 0.f;
     flashTimer = 0.1f;
-    Look(0.f, 0.02f);   // небольшой "подброс" прицела вверх
+    Look(0.f, 0.02f); // небольшой "подброс" прицела вверх
 }
 
 float Player::ViewBob() const {

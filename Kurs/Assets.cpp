@@ -6,7 +6,7 @@
 
 namespace {
 
-// ---------------- шум ----------------
+// шум
 float Hash(int x, int y, int s) {
     unsigned h = (unsigned)x * 374761393u + (unsigned)y * 668265263u + (unsigned)s * 2147483647u;
     h = (h ^ (h >> 13)) * 1274126177u;
@@ -40,7 +40,7 @@ inline sf::Color Rgb(float r, float g, float b, float a = 255.f) {
     return sf::Color(c(r), c(g), c(b), c(a));
 }
 
-// ---------------- рисование фигур для спрайтов ----------------
+// рисование фигур для спрайтов
 void FillEllipse(sf::Image& im, float cx, float cy, float rx, float ry, sf::Color col, float top = 1.15f, float bot = 0.65f) {
     int w = im.getSize().x, h = im.getSize().y;
     for (int y = std::max(0, (int)(cy - ry - 1)); y <= std::min(h - 1, (int)(cy + ry + 1)); y++) {
@@ -100,7 +100,7 @@ void Outline(sf::Image& im) {
         }
 }
 
-// ---------------- стены ----------------
+// стены
 sf::Image GenBrick() {
     const int S = 64;
     sf::Image im; im.create(S, S);
@@ -204,8 +204,8 @@ sf::Image GenSecret() {
             float r = 38 * k, g = 22 * k, b = 66 * k;
             int px = x % 32, py = y % 32;
             float glow = 0.f;
-            if (px < 2 || py < 2) glow = 0.5f;                                  // рамка плитки
-            float dd = std::fabs(px - 16) + std::fabs(py - 16);                  // ромб-руна
+            if (px < 2 || py < 2) glow = 0.5f; // рамка плитки
+            float dd = std::fabs(px - 16) + std::fabs(py - 16); // ромб-руна
             if (std::fabs(dd - 9) < 1.2f) glow = 1.f;
             if (std::fabs(px - 16) < 1.f && std::fabs(py - 16) < 4.f) glow = 0.9f;
             r += glow * 130; g += glow * 70; b += glow * 235;
@@ -215,7 +215,7 @@ sf::Image GenSecret() {
     return im;
 }
 
-// ---------------- пол и потолок ----------------
+// пол и потолок
 sf::Image GenFloor() {
     const int S = 64;
     sf::Image im; im.create(S, S);
@@ -282,24 +282,24 @@ sf::Image GenExitFloor() {
     return im;
 }
 
-// ---------------- спрайты ----------------
+// спрайты
 sf::Image GenWalker() {
     sf::Image im; im.create(64, 96, sf::Color(0, 0, 0, 0));
     sf::Color skin(120, 160, 95), shirt(110, 50, 48), pants(55, 70, 105);
     FillEllipse(im, 24, 80, 7, 15, pants);
     FillEllipse(im, 40, 80, 7, 15, pants);
     FillEllipse(im, 32, 52, 16, 22, shirt);
-    FillEllipse(im, 11, 50, 6, 15, skin);                       // руки вперёд
+    FillEllipse(im, 11, 50, 6, 15, skin); // руки вперёд
     FillEllipse(im, 53, 50, 6, 15, skin);
     FillEllipse(im, 11, 64, 5, 5, skin, 1.1f, 0.8f);
     FillEllipse(im, 53, 64, 5, 5, skin, 1.1f, 0.8f);
-    FillEllipse(im, 32, 22, 12, 13, skin);                      // голова
+    FillEllipse(im, 32, 22, 12, 13, skin); // голова
     FillEllipse(im, 32, 31, 6, 3, sf::Color(40, 10, 10), 1.f, 1.f);
     FillEllipse(im, 27, 20, 3, 2.4f, sf::Color(255, 50, 25), 1.4f, 1.f);
     FillEllipse(im, 37, 20, 3, 2.4f, sf::Color(255, 50, 25), 1.4f, 1.f);
-    FillRect(im, 28, 31, 29, 32, sf::Color(230, 225, 200));     // зубы
+    FillRect(im, 28, 31, 29, 32, sf::Color(230, 225, 200)); // зубы
     FillRect(im, 33, 31, 34, 32, sf::Color(230, 225, 200));
-    FillEllipse(im, 22, 44, 5, 5, sf::Color(150, 20, 20), 1.f, 0.8f);  // кровь
+    FillEllipse(im, 22, 44, 5, 5, sf::Color(150, 20, 20), 1.f, 0.8f); // кровь
     Outline(im);
     return im;
 }
@@ -315,7 +315,7 @@ sf::Image GenBrute() {
     FillEllipse(im, 13, 86, 10, 10, skin, 1.1f, 0.8f);
     FillEllipse(im, 83, 86, 10, 10, skin, 1.1f, 0.8f);
     FillEllipse(im, 48, 28, 14, 13, skin);
-    FillTriangle(im, 36, 20, 28, 2, 42, 17, sf::Color(235, 225, 195));   // рога
+    FillTriangle(im, 36, 20, 28, 2, 42, 17, sf::Color(235, 225, 195)); // рога
     FillTriangle(im, 60, 20, 68, 2, 54, 17, sf::Color(235, 225, 195));
     FillEllipse(im, 42, 26, 3.2f, 2.6f, sf::Color(255, 225, 20), 1.5f, 1.f);
     FillEllipse(im, 54, 26, 3.2f, 2.6f, sf::Color(255, 225, 20), 1.5f, 1.f);
@@ -334,7 +334,7 @@ sf::Image GenFlyer() {
     FillTriangle(im, 37, 34, 61, 36, 50, 54, membrane, 0.85f);
     FillEllipse(im, 32, 36, 11, 14, bodyC);
     FillEllipse(im, 32, 22, 10, 9, bodyC, 1.2f, 0.8f);
-    FillTriangle(im, 25, 17, 22, 3, 30, 14, bodyC);                      // уши
+    FillTriangle(im, 25, 17, 22, 3, 30, 14, bodyC); // уши
     FillTriangle(im, 39, 17, 42, 3, 34, 14, bodyC);
     FillEllipse(im, 28, 21, 3, 2.6f, sf::Color(255, 235, 40), 1.5f, 1.f);
     FillEllipse(im, 36, 21, 3, 2.6f, sf::Color(255, 235, 40), 1.5f, 1.f);

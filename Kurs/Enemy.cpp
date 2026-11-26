@@ -12,7 +12,7 @@ struct Stats {
 };
 
 const Stats& GetStats(EnemyType t) {
-    //                      hp    speed radius dmg  atkInt atkRange height zBase sight score
+    //                         hp   speed radius dmg  atkInt atkRange height zBase sight score
     static const Stats walker{ 50,  1.3f, 0.25f, 10,  0.9f,  0.80f,  0.80f, 0.00f, 10.f, 100 };
     static const Stats brute { 140, 0.85f,0.35f, 25,  1.3f,  1.00f,  1.00f, 0.00f, 9.f,  250 };
     static const Stats flyer { 25,  2.4f, 0.20f, 6,   0.6f,  0.75f,  0.45f, 0.32f, 12.f, 150 };
@@ -131,9 +131,9 @@ SpriteDraw Enemy::MakeSprite() const {
     float zb = ZBottom();
     float h = st.height;
     if (state == EnemyState::Dying) {
-        float k = 1.f - deathTimer / DEATH_TIME;              // 1 -> 0
+        float k = 1.f - deathTimer / DEATH_TIME; // 1 -> 0
         h *= std::max(0.f, k);
-        if (type == EnemyType::Flyer) zb *= k;                // летающий падает на пол
+        if (type == EnemyType::Flyer) zb *= k; // летающий падает на пол
         s.tintR = 0.8f; s.tintG = 0.3f; s.tintB = 0.3f;
     }
     s.zBottom = zb;

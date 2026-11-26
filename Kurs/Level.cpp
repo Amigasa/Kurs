@@ -6,14 +6,14 @@
 #include <utility>
 
 namespace {
-constexpr int CW = (MAP_WIDTH - 1) / 2;   // число клеток лабиринта по X
-constexpr int CH = (MAP_HEIGHT - 1) / 2;  // число клеток лабиринта по Y
+constexpr int CW = (MAP_WIDTH - 1) / 2; // число клеток лабиринта по X
+constexpr int CH = (MAP_HEIGHT - 1) / 2; // число клеток лабиринта по Y
 const int DX4[4] = { 1, -1, 0, 0 };
 const int DY4[4] = { 0, 0, 1, -1 };
 
 struct BuildRoom {
-    int cx0, cy0, cx1, cy1;      // в клетках лабиринта
-    int x0, y0, x1, y1;          // в клетках карты
+    int cx0, cy0, cx1, cy1; // в клетках лабиринта
+    int x0, y0, x1, y1; // в клетках карты
     RoomType type;
     bool valid = true;
 };
@@ -61,9 +61,7 @@ bool Level::HasClearPath(sf::Vector2f a, sf::Vector2f b, float r) const {
            HasLineOfSight({ a.x - nx, a.y - ny }, { b.x - nx, b.y - ny });
 }
 
-// =====================================================================
-//                         ГЕНЕРАЦИЯ ЛАБИРИНТА
-// =====================================================================
+// ГЕНЕРАЦИЯ ЛАБИРИНТА
 void Level::Generate(unsigned s) {
     seed = s;
     std::mt19937 rng(s);
@@ -82,14 +80,14 @@ void Level::Generate(unsigned s) {
 
     bool blocked[CH][CW] = {};
 
-    // ---------- 1. Комнаты ----------
+    // 1. Комнаты
     std::vector<BuildRoom> br;
     const int wantRooms = 8;
     for (int attempt = 0; attempt < 300 && (int)br.size() < wantRooms; attempt++) {
-        int cw = rnd(2, 4), ch = rnd(2, 3);        // размер в клетках лабиринта -> 3/5/7 x 3/5 тайлов
+        int cw = rnd(2, 4), ch = rnd(2, 3); // размер в клетках лабиринта -> 3/5/7 x 3/5 тайлов
         int cx0 = rnd(0, CW - cw), cy0 = rnd(0, CH - ch);
         int cx1 = cx0 + cw - 1, cy1 = cy0 + ch - 1;
-        if (cx0 <= 1 && cy0 <= 1) continue;       // не рядом со стартом
+        if (cx0 <= 1 && cy0 <= 1) continue; // не рядом со стартом
         bool bad = false;
         for (auto& r : br)
             if (cx0 <= r.cx1 + 1 && cx1 >= r.cx0 - 1 && cy0 <= r.cy1 + 1 && cy1 >= r.cy0 - 1) { bad = true; break; }
@@ -119,7 +117,7 @@ void Level::Generate(unsigned s) {
             for (int cx = r.cx0; cx <= r.cx1; cx++) blocked[cy][cx] = true;
     }
 
-    // ---------- 2. Лабиринт (поиск в глубину) ----------
+    // 2. Лабиринт (поиск в глубину)
     bool visited[CH][CW] = {};
     std::vector<std::pair<int, int>> stack;
     stack.push_back({ 0, 0 });
@@ -143,7 +141,7 @@ void Level::Generate(unsigned s) {
         stack.push_back({ nx, ny });
     }
 
-    // ---------- 3. Двери комнат ----------
+    // 3. Двери комнат
     for (size_t i = 0; i < br.size(); i++) {
         auto& r = br[i];
         struct Cand { int x, y, side; };
@@ -171,7 +169,7 @@ void Level::Generate(unsigned s) {
         }
     }
 
-    // ---------- 4. Петли (чтобы лабиринт был не только деревом) ----------
+    // 4. Петли (чтобы лабиринт был не только деревом)
     for (int y = 1; y < MAP_HEIGHT - 1; y++) {
         for (int x = 1; x < MAP_WIDTH - 1; x++) {
             if (((x + y) & 1) == 0 || map[y][x] != TILE_BRICK || roomMask[y][x] != -1) continue;
@@ -190,7 +188,7 @@ void Level::Generate(unsigned s) {
         return n;
     };
 
-    // ---------- 5. Часть тупиков прорубаем (оставляем остальные под награды) ----------
+    // 5. Часть тупиков прорубаем (оставляем остальные под награды)
     for (int cy = 0; cy < CH; cy++) {
         for (int cx = 0; cx < CW; cx++) {
             int x = 2 * cx + 1, y = 2 * cy + 1;
@@ -211,7 +209,7 @@ void Level::Generate(unsigned s) {
         }
     }
 
-    // ---------- 6. Достижимость: недостижимое заливаем стеной ----------
+    // 6. Достижимость: недостижимое заливаем стеной
     static int dist[MAP_HEIGHT][MAP_WIDTH];
     auto bfs = [&]() {
         for (int y = 0; y < MAP_HEIGHT; y++) for (int x = 0; x < MAP_WIDTH; x++) dist[y][x] = -1;
@@ -242,7 +240,7 @@ void Level::Generate(unsigned s) {
         for (int x = 0; x < MAP_WIDTH; x++)
             if (map[y][x] == TILE_FLOOR && dist[y][x] == -1) map[y][x] = TILE_BRICK;
 
-    // ---------- 7. Выход: самая дальняя клетка коридора ----------
+    // 7. Выход: самая дальняя клетка коридора
     int bestD = -1, ex = 1, ey = 1, maxDist = 1;
     for (int cy = 0; cy < CH; cy++) {
         for (int cx = 0; cx < CW; cx++) {
@@ -256,7 +254,7 @@ void Level::Generate(unsigned s) {
     playerStart = { 1.5f, 1.5f };
     for (int y = 0; y < MAP_HEIGHT; y++) for (int x = 0; x < MAP_WIDTH; x++) maxDist = std::max(maxDist, dist[y][x]);
 
-    // ---------- 8. Типы стен: зоны + секретные комнаты ----------
+    // 8. Типы стен: зоны + секретные комнаты
     for (int y = 0; y < MAP_HEIGHT; y++) {
         for (int x = 0; x < MAP_WIDTH; x++) {
             if (map[y][x] != TILE_BRICK) continue;
@@ -274,7 +272,7 @@ void Level::Generate(unsigned s) {
                     map[y][x] = TILE_SECRET;
     }
 
-    // ---------- 9. Свет ----------
+    // 9. Свет
     auto addLight = [&](float x, float y, float r, float g, float b, float radius, float str, bool vis) {
         lights.push_back({ x, y, r, g, b, radius, str, vis });
     };
@@ -300,7 +298,7 @@ void Level::Generate(unsigned s) {
         else               addLight(x + 0.5f, y + 0.5f, 1.0f, 0.62f, 0.3f, 6.5f, 1.2f, true);
     }
 
-    // ---------- 10. Спавн монстров и предметов ----------
+    // 10. Спавн монстров и предметов
     std::set<std::pair<int, int>> used;
     used.insert({ 1, 1 }); used.insert({ ex, ey });
 
@@ -396,9 +394,7 @@ void Level::Generate(unsigned s) {
     BakeLighting();
 }
 
-// =====================================================================
-//                         ЗАПЕКАНИЕ ОСВЕЩЕНИЯ
-// =====================================================================
+//  ЗАПЕКАНИЕ ОСВЕЩЕНИЯ
 void Level::BakeLighting() {
     const int LW = MAP_WIDTH * LIGHT_RES, LH = MAP_HEIGHT * LIGHT_RES;
     lightmap.assign((size_t)LW * LH * 3, 0.f);
@@ -423,9 +419,7 @@ void Level::BakeLighting() {
     }
 }
 
-// =====================================================================
-//                         ПОИСК ПУТИ
-// =====================================================================
+//  ПОИСК ПУТИ
 void FlowField::Build(const Level& level, int tx, int ty) {
     for (int y = 0; y < MAP_HEIGHT; y++) for (int x = 0; x < MAP_WIDTH; x++) d[y][x] = -1;
     if (level.IsWall(tx, ty)) return;

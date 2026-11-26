@@ -43,5 +43,5 @@ private:
     float attackTimer = 0.f;
     float reaction = 0.f;
     float deathTimer = 0.f;
-    float phase = 0.f;      // чтобы летающие монстры не двигались синхронно
+    float phase = 0.f; // чтобы летающие монстры не двигались синхронно
 };

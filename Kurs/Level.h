@@ -9,7 +9,7 @@
 enum class RoomType { Ambush, Treasure, Secret };
 
 struct Room {
-    int x0, y0, x1, y1;   // границы комнаты в клетках карты (включительно)
+    int x0, y0, x1, y1; // границы комнаты в клетках карты (включительно)
     RoomType type;
     sf::Vector2f Center() const { return { (x0 + x1 + 1) * 0.5f, (y0 + y1 + 1) * 0.5f }; }
 };
@@ -19,7 +19,7 @@ struct Light {
     float r, g, b;
     float radius;
     float strength;
-    bool visible;          // рисовать ли лампу как спрайт под потолком
+    bool visible; // рисовать ли лампу как спрайт под потолком
 };
 
 struct EnemySpawn  { float x, y; EnemyType type; };

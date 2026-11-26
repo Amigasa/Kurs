@@ -46,7 +46,7 @@ void Renderer::Render(const Camera& cam, const Level& level, std::vector<SpriteD
     const float flicker = 0.93f + 0.07f * std::sin(time * 11.f) * std::sin(time * 5.3f + 1.f);
     const float exitPulse = 0.6f + 0.4f * std::sin(time * 3.f);
 
-    // ======================= ПОЛ И ПОТОЛОК =======================
+    // ПОЛ И ПОТОЛОК
     for (int y = 0; y < H; y++) {
         std::uint8_t* row = &frame[(size_t)y * W * 4];
         float dy = y + 0.5f - horizon;
@@ -85,7 +85,7 @@ void Renderer::Render(const Camera& cam, const Level& level, std::vector<SpriteD
         }
     }
 
-    // ======================= СТЕНЫ (DDA) =======================
+    // СТЕНЫ (DDA)
     for (int x = 0; x < W; x++) {
         float camX = 2.f * (x + 0.5f) / W - 1.f;
         float rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
@@ -151,7 +151,7 @@ void Renderer::Render(const Camera& cam, const Level& level, std::vector<SpriteD
         }
     }
 
-    // ======================= СПРАЙТЫ =======================
+    // СПРАЙТЫ
     auto dist2 = [&](const SpriteDraw& s) {
         float dx = s.x - cam.x, dy = s.y - cam.y;
         return dx * dx + dy * dy;
@@ -163,7 +163,7 @@ void Renderer::Render(const Camera& cam, const Level& level, std::vector<SpriteD
         if (!s.image) continue;
         float rx = s.x - cam.x, ry = s.y - cam.y;
         float tx = invDet * (dirY * rx - dirX * ry);
-        float ty = invDet * (-planeY * rx + planeX * ry);   // глубина
+        float ty = invDet * (-planeY * rx + planeX * ry); // глубина
         if (ty < 0.1f || ty > MAX_VIEW_DIST) continue;
 
         float scale = proj / ty;

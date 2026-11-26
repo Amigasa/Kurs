@@ -17,12 +17,12 @@ AudioManager::AudioManager() : pool(24) {
 
 const sf::SoundBuffer* AudioManager::Buffer(const std::string& name) {
     auto it = buffers.find(name);
-    if (it != buffers.end()) return it->second.get();   // nullptr = файла нет (уже сообщали)
+    if (it != buffers.end()) return it->second.get(); // nullptr = файла нет (уже сообщали)
 
     std::unique_ptr<sf::SoundBuffer> buf(new sf::SoundBuffer());
     std::string path = "Resources/Sounds/" + name + ".wav";
     if (!buf->loadFromFile(path)) {
-        path = "Resources/Sounds/" + name + ".ogg";           // допускаем и .ogg
+        path = "Resources/Sounds/" + name + ".ogg"; // допускаем и .ogg
         if (!buf->loadFromFile(path)) {
             std::cout << "Sound not found: Resources/Sounds/" << name << ".wav" << std::endl;
             buf.reset();
@@ -36,7 +36,7 @@ const sf::SoundBuffer* AudioManager::Buffer(const std::string& name) {
 sf::Sound* AudioManager::FreeSound() {
     for (auto& s : pool)
         if (s.getStatus() != sf::Sound::Playing) return &s;
-    sf::Sound* s = &pool[nextSteal++ % pool.size()];       // все заняты - перебиваем самый старый
+    sf::Sound* s = &pool[nextSteal++ % pool.size()]; // все заняты - перебиваем самый старый
     s->stop();
     return s;
 }
@@ -46,7 +46,7 @@ void AudioManager::Play(const std::string& name, float volume, float pitch) {
     if (!b) return;
     sf::Sound* s = FreeSound();
     s->setBuffer(*b);
-    s->setRelativeToListener(true);        // звук "в голове" игрока
+    s->setRelativeToListener(true); // звук "в голове" игрока
     s->setPosition(0.f, 0.f, 0.f);
     s->setAttenuation(0.f);
     s->setVolume(volume);
@@ -61,11 +61,11 @@ void AudioManager::PlayAt(const std::string& name, sf::Vector2f pos, float volum
     sf::Sound* s = FreeSound();
     s->setBuffer(*b);
     s->setRelativeToListener(false);
-    s->setPosition(pos.x, 0.f, pos.y);     // карта (x, y) -> мир SFML (x, z)
+    s->setPosition(pos.x, 0.f, pos.y); // карта (x, y) -> мир SFML (x, z)
     s->setMinDistance(1.5f);
     s->setAttenuation(1.2f);
     s->setVolume(volume);
-    s->setPitch(0.92f + 0.16f * (std::fmod(pos.x * 13.37f + pos.y * 7.1f, 1.f)));   // чуть разная высота
+    s->setPitch(0.92f + 0.16f * (std::fmod(pos.x * 13.37f + pos.y * 7.1f, 1.f))); // чуть разная высота
     s->setLoop(false);
     s->play();
 }

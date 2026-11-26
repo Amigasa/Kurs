@@ -304,7 +304,7 @@ void Game::Run() {
             if (showMinimap) DrawMinimap();
         }
         else if (currentState == GameState::Paused) {
-            window.draw(frameSprite);          // последний кадр мира
+            window.draw(frameSprite); // последний кадр мира
             window.draw(player.weaponSprite);
             darkOverlay.setFillColor(sf::Color(0, 0, 0, 180));
             window.draw(darkOverlay);
@@ -368,16 +368,14 @@ void Game::Run() {
     }
 }
 
-// =====================================================================
-//                         ИГРОВАЯ ЛОГИКА
-// =====================================================================
+// ИГРОВАЯ ЛОГИКА
 void Game::UpdatePlaying(float dt) {
     gameTime += dt;
     if (damageFlash > 0.f) damageFlash = std::max(0.f, damageFlash - dt * 1.8f);
     if (messageTimer > 0.f) messageTimer -= dt;
     if (emptyClickTimer > 0.f) emptyClickTimer -= dt;
 
-    // --- Мышь: поворот и наклон взгляда ---
+    // Мышь: поворот и наклон взгляда
     if (window.hasFocus()) {
         sf::Vector2i m = sf::Mouse::getPosition(window);
         float dx = (float)(m.x - SCREEN_WIDTH / 2);
@@ -390,32 +388,32 @@ void Game::UpdatePlaying(float dt) {
 
     player.Update(dt, level);
     audio.SetListener(player.position, player.angle);
-    if (player.reloading && !prevReloading) audio.Play("shotgun_reload");   // и авто-, и ручная перезарядка
+    if (player.reloading && !prevReloading) audio.Play("shotgun_reload"); // и авто-, и ручная перезарядка
     prevReloading = player.reloading;
 
-    // --- Стрельба (можно зажимать кнопку) ---
+    // Стрельба (можно зажимать кнопку)
     bool wantFire = window.hasFocus() && sf::Mouse::isButtonPressed(sf::Mouse::Left);
     if (wantFire && player.CanFire()) {
         FireShotgun();
     }
     else if (wantFire && !player.reloading && player.magAmmo == 0 && player.ammo == 0 && emptyClickTimer <= 0.f) {
-        audio.Play("shotgun_empty");   // патронов совсем нет
+        audio.Play("shotgun_empty"); // патронов совсем нет
         emptyClickTimer = 0.5f;
     }
 
-    // --- Поле расстояний для поиска пути монстрами ---
+    // Поле расстояний для поиска пути монстрами
     int px = (int)player.position.x, py = (int)player.position.y;
     if (px != lastFlowX || py != lastFlowY) {
         flow.Build(level, px, py);
         lastFlowX = px; lastFlowY = py;
     }
 
-    // --- Монстры ---
+    // Монстры
     float damage = 0.f;
     for (auto& e : enemies) {
         bool wasIdle = e.IsIdle();
         damage += e.Update(dt, player.position, level, flow);
-        if (wasIdle && !e.IsIdle()) audio.PlayAt("enemy_alert", e.position);   // монстр заметил игрока
+        if (wasIdle && !e.IsIdle()) audio.PlayAt("enemy_alert", e.position); // монстр заметил игрока
     }
 
     // монстры не должны слипаться в одну кучу
@@ -447,7 +445,7 @@ void Game::UpdatePlaying(float dt) {
         audio.Play("player_hurt" + std::to_string(1 + (int)(rng() % 3)));
     }
 
-    // --- Предметы: подбираем только если реально нужны ---
+    // Предметы: подбираем только если реально нужны
     for (auto& p : pickups) {
         if (!p.IsTouching(player.position)) continue;
         if (p.type == PickupType::Ammo) {
@@ -475,7 +473,7 @@ void Game::UpdatePlaying(float dt) {
 
     UpdateExplored();
 
-    // --- Конец игры ---
+    // Конец игры
     if (player.health <= 0) {
         player.health = 0;
         isVictory = false;
@@ -511,7 +509,7 @@ void Game::FireShotgun() {
         int d = flow.Dist((int)e.position.x, (int)e.position.y);
         if (d >= 0 && d <= 16) {
             e.Wake();
-            if (alerts++ < 2) audio.PlayAt("enemy_alert", e.position, 70.f);   // не больше 2 рыков за выстрел
+            if (alerts++ < 2) audio.PlayAt("enemy_alert", e.position, 70.f); // не больше 2 рыков за выстрел
         }
     }
 
@@ -549,9 +547,7 @@ void Game::FireShotgun() {
     }
 }
 
-// =====================================================================
-//                         ОТРИСОВКА
-// =====================================================================
+// ОТРИСОВКА
 void Game::RenderWorld() {
     Camera cam;
     cam.x = player.position.x; cam.y = player.position.y;

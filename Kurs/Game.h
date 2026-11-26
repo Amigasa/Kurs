@@ -18,17 +18,17 @@ public:
     void Run();
 
 private:
-    // --- жизненный цикл ---
+    // жизненный цикл
     void StartNewGame();
     void UpdatePlaying(float dt);
     void FireShotgun();
 
-    // --- отрисовка ---
+    // отрисовка
     void RenderWorld();
     void DrawHUD();
     void DrawMinimap();
 
-    // --- вспомогательное ---
+    // вспомогательное
     void ResetMouse();
     void ShowMessage(const std::string& text, sf::Color color);
     void UpdateExplored();
@@ -83,5 +83,5 @@ private:
     bool prevReloading = false;
     float emptyClickTimer = 0.f;
     int lastFlowX = -1, lastFlowY = -1;
-    std::vector<char> explored;   // карта "открытых" клеток для миникарты
+    std::vector<char> explored; // карта "открытых" клеток для миникарты
 };
