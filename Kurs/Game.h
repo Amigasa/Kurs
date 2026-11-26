@@ -1,11 +1,15 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include <vector>
-#include <set>
+#include <random>
+#include <string>
 #include "Constants.h"
+#include "Level.h"
+#include "Renderer.h"
 #include "Player.h"
 #include "Enemy.h"
 #include "Pickup.h"
+#include "Assets.h"
 
 class Game {
 public:
@@ -13,19 +17,38 @@ public:
     void Run();
 
 private:
-    void CastRays();
+    // --- жизненный цикл ---
+    void StartNewGame();
+    void UpdatePlaying(float dt);
+    void FireShotgun();
+
+    // --- отрисовка ---
+    void RenderWorld();
     void DrawHUD();
+    void DrawMinimap();
+
+    // --- вспомогательное ---
+    void ResetMouse();
+    void ShowMessage(const std::string& text, sf::Color color);
+    void UpdateExplored();
 
     sf::RenderWindow window;
     Player player;
-    int map[MAP_HEIGHT][MAP_WIDTH];
-    std::vector<float> depthBuffer;
+    Level level;
+    FlowField flow;
+    Renderer renderer;
     std::vector<Enemy> enemies;
     std::vector<Pickup> pickups;
+    std::vector<SpriteDraw> spriteList;
+
+    sf::Texture frameTex;
+    sf::Sprite frameSprite;
 
     sf::Font font;
     sf::Text hudText;
+    sf::Text messageText;
     sf::Clock clock;
+    std::mt19937 rng;
 
     GameState currentState = GameState::Menu;
 
@@ -37,6 +60,8 @@ private:
 
     sf::RectangleShape healthBarBg;
     sf::RectangleShape healthBarFill;
+    sf::RectangleShape crossH, crossV;
+    sf::RectangleShape damageOverlay;
 
     sf::Sprite menuBgSprite;
     sf::Texture menuBgTexture;
@@ -48,5 +73,11 @@ private:
 
     int score = 0;
     bool isVictory = false;
-    std::set<int> triggeredZones;
+
+    float gameTime = 0.f;
+    float damageFlash = 0.f;
+    float messageTimer = 0.f;
+    bool showMinimap = false;
+    int lastFlowX = -1, lastFlowY = -1;
+    std::vector<char> explored;   // карта "открытых" клеток для миникарты
 };
