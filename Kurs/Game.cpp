@@ -102,6 +102,7 @@ Game::Game() : window(sf::VideoMode(SCREEN_WIDTH, SCREEN_HEIGHT), "RootEvil - Ra
     crossV.setFillColor(sf::Color(255, 255, 255, 190));
 
     StartNewGame();
+    audio.PlayMusic("menu");
 }
 
 // Новая игра: генерируем лабиринт, расставляем монстров и предметы
@@ -126,6 +127,9 @@ void Game::StartNewGame() {
     messageTimer = 0.f;
     lastFlowX = lastFlowY = -1;
     explored.assign(MAP_WIDTH * MAP_HEIGHT, 0);
+    prevReloading = false;
+    emptyClickTimer = 0.f;
+    audio.SetupAmbient(level);   // гул секретных комнат и выхода
 }
 
 void Game::ResetMouse() {
@@ -170,15 +174,19 @@ void Game::Run() {
                 if (event.type == sf::Event::KeyPressed) {
                     if (event.key.code == sf::Keyboard::Up || event.key.code == sf::Keyboard::W) {
                         menuSelection--;
+                        audio.Play("menu_move");
                         if (menuSelection < 0) menuSelection = 1;
                     }
                     if (event.key.code == sf::Keyboard::Down || event.key.code == sf::Keyboard::S) {
                         menuSelection++;
+                        audio.Play("menu_move");
                         if (menuSelection > 1) menuSelection = 0;
                     }
                     if (event.key.code == sf::Keyboard::Enter) {
                         if (menuSelection == 0) {
                             StartNewGame();
+                            audio.Play("menu_select");
+                            audio.PlayMusic("game");
                             currentState = GameState::Playing;
                             window.setMouseCursorVisible(false);
                             ResetMouse();
@@ -193,24 +201,32 @@ void Game::Run() {
                 if (event.type == sf::Event::KeyPressed) {
                     if (event.key.code == sf::Keyboard::Up || event.key.code == sf::Keyboard::W) {
                         pauseSelection--;
+                        audio.Play("menu_move");
                         if (pauseSelection < 0) pauseSelection = 1;
                     }
                     if (event.key.code == sf::Keyboard::Down || event.key.code == sf::Keyboard::S) {
                         pauseSelection++;
+                        audio.Play("menu_move");
                         if (pauseSelection > 1) pauseSelection = 0;
                     }
                     if (event.key.code == sf::Keyboard::Enter) {
                         if (pauseSelection == 0) {
+                            audio.ResumeMusic();
+                            audio.SetAmbientPaused(false);
                             currentState = GameState::Playing;
                             window.setMouseCursorVisible(false);
                             ResetMouse();
                         }
                         else {
+                            audio.ClearAmbient();
+                            audio.PlayMusic("menu");
                             currentState = GameState::Menu;
                             window.setMouseCursorVisible(true);
                         }
                     }
                     if (event.key.code == sf::Keyboard::Escape) {
+                        audio.ResumeMusic();
+                        audio.SetAmbientPaused(false);
                         currentState = GameState::Playing;
                         window.setMouseCursorVisible(false);
                         ResetMouse();
@@ -222,10 +238,13 @@ void Game::Run() {
                     if (event.key.code == sf::Keyboard::Up || event.key.code == sf::Keyboard::Down ||
                         event.key.code == sf::Keyboard::W || event.key.code == sf::Keyboard::S) {
                         gameOverSelection = 1 - gameOverSelection;
+                        audio.Play("menu_move");
                     }
                     if (event.key.code == sf::Keyboard::Enter) {
                         if (gameOverSelection == 0) {
                             StartNewGame();
+                            audio.Play("menu_select");
+                            audio.PlayMusic("game");
                             currentState = GameState::Playing;
                             window.setMouseCursorVisible(false);
                             ResetMouse();
@@ -233,6 +252,7 @@ void Game::Run() {
                         else {
                             currentState = GameState::Menu;
                             window.setMouseCursorVisible(true);
+                            audio.PlayMusic("menu");
                             menuSelection = 0;
                         }
                     }
@@ -241,11 +261,14 @@ void Game::Run() {
             else if (currentState == GameState::Playing) {
                 if (event.type == sf::Event::KeyPressed) {
                     if (event.key.code == sf::Keyboard::Escape) {
+                        audio.PauseMusic();
+                        audio.SetAmbientPaused(true);
                         currentState = GameState::Paused;
                         window.setMouseCursorVisible(true);
                         pauseSelection = 0;
                     }
                     if (event.key.code == sf::Keyboard::M) showMinimap = !showMinimap;
+                    if (event.key.code == sf::Keyboard::R) player.StartReload();
                 }
             }
         }
@@ -352,6 +375,7 @@ void Game::UpdatePlaying(float dt) {
     gameTime += dt;
     if (damageFlash > 0.f) damageFlash = std::max(0.f, damageFlash - dt * 1.8f);
     if (messageTimer > 0.f) messageTimer -= dt;
+    if (emptyClickTimer > 0.f) emptyClickTimer -= dt;
 
     // --- Мышь: поворот и наклон взгляда ---
     if (window.hasFocus()) {
@@ -365,10 +389,18 @@ void Game::UpdatePlaying(float dt) {
     }
 
     player.Update(dt, level);
+    audio.SetListener(player.position, player.angle);
+    if (player.reloading && !prevReloading) audio.Play("shotgun_reload");   // и авто-, и ручная перезарядка
+    prevReloading = player.reloading;
 
     // --- Стрельба (можно зажимать кнопку) ---
-    if (window.hasFocus() && sf::Mouse::isButtonPressed(sf::Mouse::Left) && player.canShoot && player.ammo > 0) {
+    bool wantFire = window.hasFocus() && sf::Mouse::isButtonPressed(sf::Mouse::Left);
+    if (wantFire && player.CanFire()) {
         FireShotgun();
+    }
+    else if (wantFire && !player.reloading && player.magAmmo == 0 && player.ammo == 0 && emptyClickTimer <= 0.f) {
+        audio.Play("shotgun_empty");   // патронов совсем нет
+        emptyClickTimer = 0.5f;
     }
 
     // --- Поле расстояний для поиска пути монстрами ---
@@ -380,7 +412,11 @@ void Game::UpdatePlaying(float dt) {
 
     // --- Монстры ---
     float damage = 0.f;
-    for (auto& e : enemies) damage += e.Update(dt, player.position, level, flow);
+    for (auto& e : enemies) {
+        bool wasIdle = e.IsIdle();
+        damage += e.Update(dt, player.position, level, flow);
+        if (wasIdle && !e.IsIdle()) audio.PlayAt("enemy_alert", e.position);   // монстр заметил игрока
+    }
 
     // монстры не должны слипаться в одну кучу
     for (size_t i = 0; i < enemies.size(); i++) {
@@ -408,6 +444,7 @@ void Game::UpdatePlaying(float dt) {
     if (damage > 0.f) {
         player.health -= damage;
         damageFlash = std::min(1.f, damageFlash + 0.5f);
+        audio.Play("player_hurt" + std::to_string(1 + (int)(rng() % 3)));
     }
 
     // --- Предметы: подбираем только если реально нужны ---
@@ -416,16 +453,19 @@ void Game::UpdatePlaying(float dt) {
         if (p.type == PickupType::Ammo) {
             if (player.ammo >= MAX_AMMO) continue;
             player.ammo = std::min(player.ammo + AMMO_PICKUP_AMOUNT, MAX_AMMO);
+            audio.Play("pickup_ammo");
             ShowMessage("+" + std::to_string(AMMO_PICKUP_AMOUNT) + " AMMO", sf::Color(255, 220, 80));
             score += 50;
         }
         else if (p.type == PickupType::Health) {
             if (player.health >= MAX_HEALTH) continue;
             player.health = std::min(player.health + HEALTH_PICKUP_AMOUNT, MAX_HEALTH);
+            audio.Play("pickup_health");
             ShowMessage("+" + std::to_string((int)HEALTH_PICKUP_AMOUNT) + " HP", sf::Color(120, 255, 120));
             score += 50;
         }
         else {
+            audio.Play("pickup_star");
             ShowMessage("SECRET FOUND!  +500", sf::Color(255, 120, 255));
             score += 500;
         }
@@ -439,6 +479,9 @@ void Game::UpdatePlaying(float dt) {
     if (player.health <= 0) {
         player.health = 0;
         isVictory = false;
+        audio.StopMusic();
+        audio.ClearAmbient();
+        audio.Play("player_death");
         currentState = GameState::GameOver;
         window.setMouseCursorVisible(true);
         gameOverSelection = 0;
@@ -446,6 +489,9 @@ void Game::UpdatePlaying(float dt) {
     else if (level.Tile(px, py) == TILE_EXIT) {
         isVictory = true;
         score += 1000;
+        audio.StopMusic();
+        audio.ClearAmbient();
+        audio.Play("victory");
         currentState = GameState::GameOver;
         window.setMouseCursorVisible(true);
         gameOverSelection = 0;
@@ -456,12 +502,17 @@ void Game::UpdatePlaying(float dt) {
 // по стенам, горизонтали И высоте (поэтому летающих можно сбить, только целясь вверх)
 void Game::FireShotgun() {
     player.Shoot();
+    audio.Play("shotgun_fire");
 
     // Шум выстрела будит монстров поблизости (по длине пути, а не по прямой)
+    int alerts = 0;
     for (auto& e : enemies) {
         if (!e.IsIdle()) continue;
         int d = flow.Dist((int)e.position.x, (int)e.position.y);
-        if (d >= 0 && d <= 16) e.Wake();
+        if (d >= 0 && d <= 16) {
+            e.Wake();
+            if (alerts++ < 2) audio.PlayAt("enemy_alert", e.position, 70.f);   // не больше 2 рыков за выстрел
+        }
     }
 
     // Высота луча над полом на расстоянии d: 0.5 + slope * d (глаза игрока на высоте 0.5)
@@ -490,7 +541,10 @@ void Game::FireShotgun() {
         }
         if (best) {
             float dmg = SHOTGUN_PELLET_DAMAGE * (1.f - 0.55f * bestAlong / SHOTGUN_RANGE);
-            if (best->TakeDamage(dmg)) score += best->ScoreValue();
+            if (best->TakeDamage(dmg)) {
+                score += best->ScoreValue();
+                audio.PlayAt("enemy_death", best->position);
+            }
         }
     }
 }
@@ -545,9 +599,10 @@ void Game::DrawHUD() {
     healthBarFill.setSize(sf::Vector2f(200.f * healthPercent, 20.f));
     healthBarFill.setFillColor(healthPercent > 0.5f ? sf::Color(60, 200, 60) : (healthPercent > 0.25f ? sf::Color(230, 180, 30) : sf::Color(220, 40, 40)));
 
-    hudText.setFillColor(player.ammo <= 5 ? sf::Color(255, 120, 90) : sf::Color::White);
+    hudText.setFillColor(player.ammo + player.magAmmo <= 5 ? sf::Color(255, 120, 90) : sf::Color::White);
     hudText.setString("HP: " + std::to_string((int)std::ceil(player.health)) +
-        "   AMMO: " + std::to_string(player.ammo) +
+        "   AMMO: " + std::to_string(player.magAmmo) + " / " + std::to_string(player.ammo) +
+        (player.reloading ? "  RELOADING..." : "") +
         "   SCORE: " + std::to_string(score));
     window.draw(hudText);
     window.draw(healthBarBg);
@@ -559,7 +614,7 @@ void Game::DrawHUD() {
         messageText.setFillColor(c);
         window.draw(messageText);
     }
-    if (player.ammo == 0) {
+    if (player.ammo == 0 && player.magAmmo == 0) {
         // подсказка: патроны кончились
         messageText.setString("NO AMMO!");
         messageText.setFillColor(sf::Color(255, 90, 60));

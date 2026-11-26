@@ -10,6 +10,7 @@
 #include "Enemy.h"
 #include "Pickup.h"
 #include "Assets.h"
+#include "AudioManager.h"
 
 class Game {
 public:
@@ -37,6 +38,7 @@ private:
     Level level;
     FlowField flow;
     Renderer renderer;
+    AudioManager audio;
     std::vector<Enemy> enemies;
     std::vector<Pickup> pickups;
     std::vector<SpriteDraw> spriteList;
@@ -78,6 +80,8 @@ private:
     float damageFlash = 0.f;
     float messageTimer = 0.f;
     bool showMinimap = false;
+    bool prevReloading = false;
+    float emptyClickTimer = 0.f;
     int lastFlowX = -1, lastFlowY = -1;
     std::vector<char> explored;   // карта "открытых" клеток для миникарты
 };

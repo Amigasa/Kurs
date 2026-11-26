@@ -82,15 +82,31 @@ void Player::Update(float dt, const Level& level) {
     }
     if (flashTimer > 0.f) flashTimer -= dt;
 
+    // Перезарядка: автоматически, когда магазин пуст, или по клавише R
+    if (magAmmo == 0 && canShoot) StartReload();
+    if (reloading) {
+        reloadTimer += dt;
+        if (reloadTimer >= RELOAD_TIME) {
+            int take = std::min(MAG_SIZE - magAmmo, ammo);
+            magAmmo += take; ammo -= take;
+            reloading = false;
+        }
+    }
+
     // Оружие: покачивание при ходьбе + отдача
     float swayX = std::sin(bobTimer * 4.5f * 2.f) * 12.f * bobAmount;
     float swayY = std::fabs(std::sin(bobTimer * 4.5f * 2.f)) * 8.f * bobAmount;
     float recoil = canShoot ? 0.f : std::max(0.f, 1.f - shootTimer / 0.3f) * 45.f;
-    weaponSprite.setPosition(WEAPON_BASE_X + swayX, WEAPON_BASE_Y + swayY + recoil);
+    // анимация перезарядки: оружие уходит вниз, задерживается, возвращается
+    float t = reloading ? reloadTimer / RELOAD_TIME : 0.f;
+    float down = t < 0.25f ? t / 0.25f : (t < 0.75f ? 1.f : (1.f - t) / 0.25f);
+    down = down * down * (3.f - 2.f * down);
+    weaponSprite.setPosition(WEAPON_BASE_X + swayX + down * 40.f,
+                             WEAPON_BASE_Y + swayY + recoil + down * 260.f);
 }
 
 void Player::Shoot() {
-    ammo--;
+    magAmmo--;
     canShoot = false;
     shootTimer = 0.f;
     flashTimer = 0.1f;

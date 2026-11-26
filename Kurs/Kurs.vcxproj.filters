@@ -9,6 +9,9 @@
     <ClCompile Include="Assets.cpp">
       <Filter>Sources</Filter>
     </ClCompile>
+    <ClCompile Include="AudioManager.cpp">
+      <Filter>Sources</Filter>
+    </ClCompile>
     <ClCompile Include="Enemy.cpp">
       <Filter>Sources</Filter>
     </ClCompile>
@@ -33,6 +36,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Assets.h">
+      <Filter>Sources</Filter>
+    </ClInclude>
+    <ClInclude Include="AudioManager.h">
       <Filter>Sources</Filter>
     </ClInclude>
     <ClInclude Include="Constants.h">

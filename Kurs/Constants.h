@@ -43,6 +43,8 @@ const float SHOTGUN_PELLET_DAMAGE = 9.f;
 const float SHOTGUN_SPREAD = 0.07f;
 const float SHOTGUN_RANGE = 14.f;
 const float SHOTGUN_COOLDOWN = 0.8f;
+const int MAG_SIZE = 2;            // патронов в магазине
+const float RELOAD_TIME = 1.8f;    // длительность перезарядки (сек)
 
 // ---------------- Подбираемые предметы ----------------
 const int AMMO_PICKUP_AMOUNT = 8;
