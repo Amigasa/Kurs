@@ -13,6 +13,7 @@ struct Settings {
     float musicVolume = 40.f;  // 0..100
     float sfxVolume = 100.f;   // 0..100
     bool fullscreen = FULLSCREEN;
+    int quality = 1;           // 0 = LOW, 1 = MEDIUM, 2 = HIGH
     sf::Keyboard::Key keys[(int)Action::Count];
 
     static Settings& Get() {
@@ -35,6 +36,7 @@ struct Settings {
         musicVolume = 40.f;
         sfxVolume = 100.f;
         fullscreen = FULLSCREEN;
+        quality = 1;
         ResetKeys();
     }
 
@@ -115,6 +117,7 @@ struct Settings {
         f << "music " << musicVolume << "\n";
         f << "sfx " << sfxVolume << "\n";
         f << "fullscreen " << (fullscreen ? 1 : 0) << "\n";
+        f << "quality " << quality << "\n";
         for (int i = 0; i < (int)Action::Count; i++) f << "key " << i << " " << (int)keys[i] << "\n";
     }
 
@@ -131,6 +134,9 @@ struct Settings {
             }
             else if (tag == "fullscreen") {
                 int v; if (f >> v) fullscreen = (v != 0);
+            }
+            else if (tag == "quality") {
+                int v; if (f >> v) quality = std::max(0, std::min(2, v));
             }
             else if (tag == "key") {
                 int a, c;

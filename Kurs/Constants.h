@@ -13,11 +13,7 @@ const bool FULLSCREEN = true;      // false = обычное окно WINDOWED_W
 const int WINDOWED_WIDTH = 1280;
 const int WINDOWED_HEIGHT = 720;
 
-// 3D-сцена рисуется в уменьшенном буфере и растягивается на окно.
-// Это быстрее и даёт приятный "ретро" пиксельный вид. Поставь 1 для полного разрешения.
-const int RENDER_SCALE = 2;
-const int RENDER_WIDTH = SCREEN_WIDTH / RENDER_SCALE;
-const int RENDER_HEIGHT = SCREEN_HEIGHT / RENDER_SCALE;
+// Разрешение 3D-кадра зависит от выбранного качества графики (см. пресеты в Renderer.cpp).
 
 // Карта
 const int MAP_WIDTH = 31;   // ОБЯЗАТЕЛЬНО нечётные числа (лабиринт строится по клеткам 2x2)
@@ -30,8 +26,8 @@ const float PI_F = 3.14159265f;
 const float FOV = 66.f * PI_F / 180.f;
 const float MAX_VIEW_DIST = 24.f;
 
-// сколько пикселей буфера занимает объект высотой 1 на расстоянии 1
-inline float ProjectionScale() { return (RENDER_WIDTH * 0.5f) / std::tan(FOV * 0.5f); }
+// сколько логических пикселей экрана занимает объект высотой 1 на расстоянии 1
+inline float ProjectionScale() { return (SCREEN_WIDTH * 0.5f) / std::tan(FOV * 0.5f); }
 
 // Игрок
 const float PLAYER_SPEED = 3.0f;

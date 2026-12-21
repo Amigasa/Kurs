@@ -19,7 +19,8 @@ namespace {
 
     // строки меню настроек: 0 музыка, 1 эффекты, 2 режим экрана, далее клавиши, сброс, назад
     const int ROW_DISPLAY = 2;
-    const int ROW_KEYS = 3;
+    const int ROW_QUALITY = 3;
+    const int ROW_KEYS = 4;
     const int ROW_RESET = ROW_KEYS + (int)Action::Count;
     const int ROW_BACK = ROW_RESET + 1;
     const int SETTINGS_ROWS = ROW_BACK + 1;
@@ -36,10 +37,7 @@ Game::Game() : rng(std::random_device{}()) {
     audio.SetSfxVolume(cfg.sfxVolume);
 
     // Кадр 3D-сцены: рисуем в маленький буфер и растягиваем на окно
-    frameTex.create(RENDER_WIDTH, RENDER_HEIGHT);
-    frameTex.setSmooth(false);
-    frameSprite.setTexture(frameTex);
-    frameSprite.setScale((float)RENDER_SCALE, (float)RENDER_SCALE);
+    ApplyQuality(false);
 
     if (!font.loadFromFile("Resources/arial.ttf")) std::cout << "Error font!" << std::endl;
 
@@ -224,6 +222,16 @@ void Game::ApplyDisplayMode() {
     window.setFramerateLimit(60);
 }
 
+// Качество графики: размер 3D-кадра, дальность и т.д. берутся из пресета в Renderer
+void Game::ApplyQuality(bool redraw) {
+    renderer.SetQuality(Settings::Get().quality);
+    frameTex.create(renderer.Width(), renderer.Height());
+    frameTex.setSmooth(false);
+    frameSprite.setTexture(frameTex, true);
+    frameSprite.setScale((float)SCREEN_WIDTH / renderer.Width(), (float)SCREEN_HEIGHT / renderer.Height());
+    if (redraw) RenderWorld(); // чтобы на фоне паузы не было пустого кадра
+}
+
 // НАСТРОЙКИ
 void Game::OpenSettings(GameState from) {
     settingsReturn = from;
@@ -279,9 +287,21 @@ void Game::HandleSettingsEvent(const sf::Event& event) {
             ApplyDisplayMode();
             window.setMouseCursorVisible(true);
         }
+        else if (settingsSelection == ROW_QUALITY) {
+            int nq = std::max(0, std::min(2, cfg.quality + (dir > 0.f ? 1 : -1)));
+            if (nq != cfg.quality) {
+                cfg.quality = nq;
+                ApplyQuality(true);
+                audio.Play("menu_move");
+            }
+        }
     }
     else if (key == sf::Keyboard::Enter) {
-        if (settingsSelection == ROW_DISPLAY) {
+        if (settingsSelection == ROW_QUALITY) {
+            cfg.quality = (cfg.quality + 1) % 3;
+            ApplyQuality(true);
+        }
+        else if (settingsSelection == ROW_DISPLAY) {
             cfg.fullscreen = !cfg.fullscreen;
             ApplyDisplayMode();
             window.setMouseCursorVisible(true);
@@ -292,7 +312,9 @@ void Game::HandleSettingsEvent(const sf::Event& event) {
         }
         else if (settingsSelection == ROW_RESET) {
             bool wasFullscreen = cfg.fullscreen;
+            int wasQuality = cfg.quality;
             cfg.ResetAll();
+            if (wasQuality != cfg.quality) ApplyQuality(true);
             if (wasFullscreen != cfg.fullscreen) {
                 ApplyDisplayMode();
                 window.setMouseCursorVisible(true);
@@ -325,7 +347,7 @@ void Game::DrawSettings() {
     window.draw(darkOverlay);
     window.draw(settingsTitle);
 
-    const float labelX = 230.f, valueX = 640.f, y0 = 100.f, step = 34.f;
+    const float labelX = 230.f, valueX = 640.f, y0 = 98.f, step = 32.f;
     for (int i = 0; i < SETTINGS_ROWS; i++) {
         std::string label, value;
         if (i == 0) { label = "MUSIC VOLUME"; value = VolumeBar(cfg.musicVolume); }
@@ -333,6 +355,11 @@ void Game::DrawSettings() {
         else if (i == ROW_DISPLAY) {
             label = "DISPLAY MODE";
             value = cfg.fullscreen ? "< FULLSCREEN >" : "< WINDOWED >";
+        }
+        else if (i == ROW_QUALITY) {
+            static const char* names[] = { "< LOW >", "< MEDIUM >", "< HIGH >" };
+            label = "GRAPHICS QUALITY";
+            value = names[cfg.quality];
         }
         else if (i < ROW_RESET) {
             Action a = (Action)(i - ROW_KEYS);
@@ -732,7 +759,7 @@ void Game::FireShotgun() {
     }
 
     // Высота луча над полом на расстоянии d: 0.5 + slope * d (глаза игрока на высоте 0.5)
-    const float slope = player.pitch * RENDER_HEIGHT / ProjectionScale();
+    const float slope = player.pitch * SCREEN_HEIGHT / ProjectionScale();
     std::uniform_real_distribution<float> rnd(-1.f, 1.f);
 
     for (int i = 0; i < SHOTGUN_PELLETS; i++) {

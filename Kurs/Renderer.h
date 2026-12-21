@@ -10,7 +10,7 @@ struct Camera {
     float x = 0, y = 0;
     float angle = 0;
     float pitch = 0; // наклон взгляда (доли высоты экрана), >0 = вверх
-    float bob = 0; // покачивание камеры при ходьбе (в пикселях буфера)
+    float bob = 0; // покачивание камеры при ходьбе (в пикселях буфера среднего качества)
 };
 
 // Billboard-спрайт в мире (монстр, предмет, лампа)
@@ -24,15 +24,24 @@ struct SpriteDraw {
     bool additive = false; // складывать с фоном (свечение)
 };
 
+// Уровни качества графики
+enum Quality { QUALITY_LOW = 0, QUALITY_MEDIUM = 1, QUALITY_HIGH = 2 };
+
 // Программный рендер: стены с текстурами, пол/потолок, освещение, спрайты.
 // Рисует в массив RGBA, который потом заливается в sf::Texture.
 class Renderer {
 public:
     Renderer();
 
+    // Меняет разрешение кадра, дальность прорисовки и точность освещения пола.
+    // После вызова нужно пересоздать текстуру кадра под Width() x Height().
+    void SetQuality(int quality);
+    int Width() const { return renderW; }
+    int Height() const { return renderH; }
+
     // lantern - яркость "фонаря" игрока (1 = обычно, >1 = вспышка выстрела)
     void Render(const Camera& cam, const Level& level, std::vector<SpriteDraw>& sprites,
-                float time, float lantern);
+        float time, float lantern);
 
     const std::uint8_t* Pixels() const { return frame.data(); }
 
@@ -40,7 +49,11 @@ private:
     struct Tex { const std::uint8_t* px; int w, h; };
     static Tex MakeTex(const sf::Image& img);
 
-    std::vector<std::uint8_t> frame; // RENDER_WIDTH * RENDER_HEIGHT * 4
+    int renderW = 512, renderH = 288;
+    float viewDist = 24.f;
+    int lightStride = 1; // как часто (в пикселях) брать освещение на полу: 1 = каждый пиксель
+
+    std::vector<std::uint8_t> frame; // renderW * renderH * 4
     std::vector<float> zbuf; // глубина стен по столбцам
     Tex walls[4];
     Tex floorT, ceilT, exitT;

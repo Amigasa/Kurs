@@ -30,6 +30,7 @@ private:
     void HandleSettingsEvent(const sf::Event& event);
     void DrawSettings();
     void ApplyDisplayMode(); // (пере)создаёт окно: полный экран или оконный режим
+    void ApplyQuality(bool redraw); // применяет качество графики (размер кадра и т.д.)
 
     // отрисовка
     void RenderWorld();
