@@ -1,12 +1,13 @@
 #include "Player.h"
 #include "Level.h"
+#include "Settings.h"
 #include <cmath>
 #include <algorithm>
 #include <iostream>
 
 namespace {
-const float WEAPON_BASE_X = SCREEN_WIDTH / 2.f - 100.f;
-const float WEAPON_BASE_Y = SCREEN_HEIGHT - 200.f;
+    const float WEAPON_BASE_X = SCREEN_WIDTH / 2.f - 100.f;
+    const float WEAPON_BASE_Y = SCREEN_HEIGHT - 200.f;
 }
 
 Player::Player() {
@@ -44,6 +45,8 @@ void Player::Look(float dyaw, float dpitch) {
 }
 
 void Player::Update(float dt, const Level& level) {
+    const Settings& cfg = Settings::Get();
+
     // Поворот и наклон клавишами-стрелками (на случай игры без мыши)
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left))  angle -= PLAYER_ROT_SPEED * dt;
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right)) angle += PLAYER_ROT_SPEED * dt;
@@ -54,15 +57,15 @@ void Player::Update(float dt, const Level& level) {
     float rx = -std::sin(angle), ry = std::cos(angle);       // вправо
 
     float mx = 0.f, my = 0.f;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::W)) { mx += fx; my += fy; }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::S)) { mx -= fx; my -= fy; }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::A)) { mx -= rx; my -= ry; }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::D)) { mx += rx; my += ry; }
+    if (cfg.IsDown(Action::Forward)) { mx += fx; my += fy; }
+    if (cfg.IsDown(Action::Back)) { mx -= fx; my -= fy; }
+    if (cfg.IsDown(Action::Left)) { mx -= rx; my -= ry; }
+    if (cfg.IsDown(Action::Right)) { mx += rx; my += ry; }
 
     float len = std::sqrt(mx * mx + my * my);
     bool moving = len > 0.01f;
     if (moving) {
-        bool sprint = sf::Keyboard::isKeyPressed(sf::Keyboard::LShift);
+        bool sprint = cfg.IsDown(Action::Sprint);
         float speed = PLAYER_SPEED * (sprint ? PLAYER_SPRINT_MULT : 1.f) * dt;
         float stepX = mx / len * speed, stepY = my / len * speed;
         // двигаемся по осям отдельно -> скольжение вдоль стен
@@ -82,7 +85,7 @@ void Player::Update(float dt, const Level& level) {
     }
     if (flashTimer > 0.f) flashTimer -= dt;
 
-    // Перезарядка: автоматически, когда магазин пуст, или по клавише R
+    // Перезарядка: автоматически, когда магазин пуст, или по клавише перезарядки
     if (magAmmo == 0 && canShoot) StartReload();
     if (reloading) {
         reloadTimer += dt;
@@ -102,7 +105,7 @@ void Player::Update(float dt, const Level& level) {
     float down = t < 0.25f ? t / 0.25f : (t < 0.75f ? 1.f : (1.f - t) / 0.25f);
     down = down * down * (3.f - 2.f * down);
     weaponSprite.setPosition(WEAPON_BASE_X + swayX + down * 40.f,
-                             WEAPON_BASE_Y + swayY + recoil + down * 260.f);
+        WEAPON_BASE_Y + swayY + recoil + down * 260.f);
 }
 
 void Player::Shoot() {

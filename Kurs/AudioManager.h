@@ -25,6 +25,10 @@ public:
     void PauseMusic();
     void ResumeMusic();
 
+    // Настройки громкости, 0..100 (музыка и эффекты независимы)
+    void SetMusicVolume(float v);
+    void SetSfxVolume(float v);
+
     // Положение игрока: вызывать каждый кадр
     void SetListener(sf::Vector2f pos, float angle);
 
@@ -34,16 +38,22 @@ public:
     void ClearAmbient();
 
 private:
+    struct AmbientSound {
+        std::unique_ptr<sf::Sound> sound;
+        float baseVolume;
+    };
+
     const sf::SoundBuffer* Buffer(const std::string& name);
     sf::Sound* FreeSound();
 
     // ВАЖНО: буферы объявлены раньше звуков, чтобы удаляться позже них
     std::map<std::string, std::unique_ptr<sf::SoundBuffer>> buffers;
     std::vector<sf::Sound> pool;
-    std::vector<std::unique_ptr<sf::Sound>> ambient;
+    std::vector<AmbientSound> ambient;
     size_t nextSteal = 0;
 
     sf::Music music;
     std::string currentMusic;
     float musicVolume = 40.f;
+    float sfxVolume = 100.f;
 };

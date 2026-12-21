@@ -4,11 +4,32 @@
 #include <algorithm>
 
 namespace {
-sf::Vector2f CenterOfScreen() { return sf::Vector2f(SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f); }
+    sf::Vector2f CenterOfScreen() { return sf::Vector2f(SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f); }
+
+    // "60%"
+    std::string VolumeBar(float v) {
+        return std::to_string((int)std::lround(v)) + "%";
+    }
+
+    void CenterText(sf::Text& t, float x, float y) {
+        sf::FloatRect b = t.getLocalBounds();
+        t.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+        t.setPosition(x, y);
+    }
+
+    const int SETTINGS_ROWS = 2 + (int)Action::Count + 2; // 2 громкости + клавиши + сброс + назад
+    const int ROW_RESET = 2 + (int)Action::Count;
+    const int ROW_BACK = ROW_RESET + 1;
 }
 
 Game::Game() : window(sf::VideoMode(SCREEN_WIDTH, SCREEN_HEIGHT), "RootEvil - Raycaster"), rng(std::random_device{}()) {
     window.setFramerateLimit(60);
+
+    // Настройки (громкость, клавиши) из settings.cfg
+    Settings& cfg = Settings::Get();
+    cfg.Load();
+    audio.SetMusicVolume(cfg.musicVolume);
+    audio.SetSfxVolume(cfg.sfxVolume);
 
     // Кадр 3D-сцены: рисуем в маленький буфер и растягиваем на окно
     frameTex.create(RENDER_WIDTH, RENDER_HEIGHT);
@@ -30,6 +51,12 @@ Game::Game() : window(sf::VideoMode(SCREEN_WIDTH, SCREEN_HEIGHT), "RootEvil - Ra
     messageText.setOutlineColor(sf::Color::Black);
     messageText.setOutlineThickness(2.f);
 
+    hintText.setFont(font);
+    hintText.setCharacterSize(20);
+    hintText.setFillColor(sf::Color(230, 230, 230, 220));
+    hintText.setOutlineColor(sf::Color::Black);
+    hintText.setOutlineThickness(2.f);
+
     if (!menuBgTexture.loadFromFile("Resources/menu_bg.png")) {
         std::cout << "Error menu_bg" << std::endl;
     }
@@ -44,42 +71,42 @@ Game::Game() : window(sf::VideoMode(SCREEN_WIDTH, SCREEN_HEIGHT), "RootEvil - Ra
     damageOverlay.setSize(sf::Vector2f(SCREEN_WIDTH, SCREEN_HEIGHT));
     damageOverlay.setFillColor(sf::Color(200, 0, 0, 0));
 
-    auto centerText = [](sf::Text& text, float yOffset) {
-        sf::FloatRect bounds = text.getLocalBounds();
-        text.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
-        text.setPosition(SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f + yOffset);
-    };
-
     menuTitle.setFont(font);
     menuTitle.setCharacterSize(90);
     menuTitle.setFillColor(sf::Color::Red);
     menuTitle.setStyle(sf::Text::Bold);
     menuTitle.setString("ROOT EVIL");
-    centerText(menuTitle, -180.f);
+    CenterText(menuTitle, SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f - 180.f);
 
     menuHint.setFont(font);
     menuHint.setCharacterSize(36);
     menuHint.setFillColor(sf::Color::White);
-    menuHint.setString("START GAME\nEXIT");
-    centerText(menuHint, 20.f);
 
     pauseTitle.setFont(font);
     pauseTitle.setCharacterSize(80);
     pauseTitle.setFillColor(sf::Color::White);
     pauseTitle.setStyle(sf::Text::Bold);
     pauseTitle.setString("PAUSED");
-    centerText(pauseTitle, -80.f);
+    CenterText(pauseTitle, SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f - 130.f);
 
     pauseHint.setFont(font);
     pauseHint.setCharacterSize(30);
     pauseHint.setFillColor(sf::Color::Yellow);
-    pauseHint.setString("RESUME");
-    centerText(pauseHint, 20.f);
 
     gameOverScoreText.setFont(font);
     gameOverScoreText.setCharacterSize(36);
     gameOverScoreText.setFillColor(sf::Color::White);
-    centerText(gameOverScoreText, 100.f);
+    CenterText(gameOverScoreText, SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f + 100.f);
+
+    settingsTitle.setFont(font);
+    settingsTitle.setCharacterSize(56);
+    settingsTitle.setFillColor(sf::Color::White);
+    settingsTitle.setStyle(sf::Text::Bold);
+    settingsTitle.setString("SETTINGS");
+    CenterText(settingsTitle, SCREEN_WIDTH / 2.f, 50.f);
+
+    settingsText.setFont(font);
+    settingsText.setCharacterSize(26);
 
     healthBarBg.setSize(sf::Vector2f(200.f, 20.f));
     healthBarBg.setPosition(20.f, 56.f);
@@ -125,11 +152,16 @@ void Game::StartNewGame() {
     gameTime = 0.f;
     damageFlash = 0.f;
     messageTimer = 0.f;
+    showMinimap = false;
     lastFlowX = lastFlowY = -1;
     explored.assign(MAP_WIDTH * MAP_HEIGHT, 0);
     prevReloading = false;
     emptyClickTimer = 0.f;
     audio.SetupAmbient(level);   // гул секретных комнат и выхода
+
+    // подсказка про карту в начале игры
+    ShowMessage("PRESS [" + Settings::KeyName(Settings::Get().Key(Action::Map)) + "] TO OPEN THE MAP", sf::Color(255, 255, 255));
+    messageTimer = 6.0f;
 }
 
 void Game::ResetMouse() {
@@ -158,6 +190,180 @@ void Game::UpdateExplored() {
     }
 }
 
+// Рисует пункты меню по центру: выбранный - жёлтый и в "> <"
+void Game::DrawList(sf::Text& t, const std::vector<std::string>& items, int sel, float centerY) {
+    float lineH = t.getCharacterSize() * 1.5f;
+    int n = (int)items.size();
+    for (int i = 0; i < n; i++) {
+        bool s = (i == sel);
+        t.setString(s ? "> " + items[i] + " <" : items[i]);
+        t.setFillColor(s ? sf::Color::Yellow : sf::Color::White);
+        CenterText(t, SCREEN_WIDTH / 2.f, centerY + (i - (n - 1) / 2.f) * lineH);
+        window.draw(t);
+    }
+}
+
+// НАСТРОЙКИ
+void Game::OpenSettings(GameState from) {
+    settingsReturn = from;
+    settingsSelection = 0;
+    waitingForKey = false;
+    currentState = GameState::Settings;
+    audio.Play("menu_select");
+}
+
+void Game::CloseSettings() {
+    Settings::Get().Save();
+    waitingForKey = false;
+    currentState = settingsReturn;
+    audio.Play("menu_select");
+}
+
+void Game::HandleSettingsEvent(const sf::Event& event) {
+    if (event.type != sf::Event::KeyPressed) return;
+    Settings& cfg = Settings::Get();
+    sf::Keyboard::Key key = event.key.code;
+
+    // ждём новую клавишу для выбранного действия
+    if (waitingForKey) {
+        if (key == sf::Keyboard::Escape) { waitingForKey = false; return; }
+        if (Settings::IsReserved(key)) { audio.Play("menu_move"); return; } // эти клавиши заняты
+        cfg.Rebind((Action)(settingsSelection - 2), key);
+        waitingForKey = false;
+        audio.Play("menu_select");
+        return;
+    }
+
+    if (key == sf::Keyboard::Up || key == sf::Keyboard::W) {
+        settingsSelection = (settingsSelection + SETTINGS_ROWS - 1) % SETTINGS_ROWS;
+        audio.Play("menu_move");
+    }
+    else if (key == sf::Keyboard::Down || key == sf::Keyboard::S) {
+        settingsSelection = (settingsSelection + 1) % SETTINGS_ROWS;
+        audio.Play("menu_move");
+    }
+    else if (key == sf::Keyboard::Left || key == sf::Keyboard::A || key == sf::Keyboard::Right || key == sf::Keyboard::D) {
+        float dir = (key == sf::Keyboard::Left || key == sf::Keyboard::A) ? -5.f : 5.f;
+        if (settingsSelection == 0) {
+            cfg.musicVolume = std::max(0.f, std::min(100.f, cfg.musicVolume + dir));
+            audio.SetMusicVolume(cfg.musicVolume);
+        }
+        else if (settingsSelection == 1) {
+            cfg.sfxVolume = std::max(0.f, std::min(100.f, cfg.sfxVolume + dir));
+            audio.SetSfxVolume(cfg.sfxVolume);
+            audio.Play("shotgun_fire", 60.f); // пример громкости эффектов
+        }
+    }
+    else if (key == sf::Keyboard::Enter) {
+        if (settingsSelection >= 2 && settingsSelection < ROW_RESET) {
+            waitingForKey = true;
+            audio.Play("menu_select");
+        }
+        else if (settingsSelection == ROW_RESET) {
+            cfg.ResetAll();
+            audio.SetMusicVolume(cfg.musicVolume);
+            audio.SetSfxVolume(cfg.sfxVolume);
+            audio.Play("menu_select");
+        }
+        else if (settingsSelection == ROW_BACK) {
+            CloseSettings();
+        }
+    }
+    else if (key == sf::Keyboard::Escape) {
+        CloseSettings();
+    }
+}
+
+void Game::DrawSettings() {
+    Settings& cfg = Settings::Get();
+
+    if (settingsReturn == GameState::Paused) {
+        window.draw(frameSprite);
+        window.draw(player.weaponSprite);
+        darkOverlay.setFillColor(sf::Color(0, 0, 0, 200));
+    }
+    else {
+        window.draw(menuBgSprite);
+        darkOverlay.setFillColor(sf::Color(0, 0, 0, 190));
+    }
+    window.draw(darkOverlay);
+    window.draw(settingsTitle);
+
+    const float labelX = 230.f, valueX = 640.f, y0 = 110.f, step = 38.f;
+    for (int i = 0; i < SETTINGS_ROWS; i++) {
+        std::string label, value;
+        if (i == 0) { label = "MUSIC VOLUME"; value = VolumeBar(cfg.musicVolume); }
+        else if (i == 1) { label = "SOUND EFFECTS VOLUME"; value = VolumeBar(cfg.sfxVolume); }
+        else if (i < ROW_RESET) {
+            Action a = (Action)(i - 2);
+            label = Settings::ActionName(a);
+            value = Settings::KeyName(cfg.Key(a));
+        }
+        else if (i == ROW_RESET) label = "RESET TO DEFAULTS";
+        else label = "BACK";
+
+        bool sel = (i == settingsSelection);
+        bool wait = sel && waitingForKey;
+        float y = y0 + i * step;
+        // небольшой отступ перед пунктами "сброс" и "назад"
+        if (i >= ROW_RESET) y += 14.f;
+
+        sf::Color col = sel ? sf::Color::Yellow : sf::Color::White;
+
+        if (sel) {
+            settingsText.setString(">");
+            settingsText.setFillColor(col);
+            settingsText.setOrigin(0.f, 0.f);
+            settingsText.setPosition(labelX - 30.f, y);
+            window.draw(settingsText);
+        }
+        settingsText.setString(label);
+        settingsText.setFillColor(col);
+        settingsText.setOrigin(0.f, 0.f);
+        settingsText.setPosition(labelX, y);
+        window.draw(settingsText);
+
+        if (i < 2) {
+            // шкала громкости (как полоска здоровья) + проценты справа
+            float vol = (i == 0) ? cfg.musicVolume : cfg.sfxVolume;
+            const float barW = 200.f, barH = 20.f;
+
+            sf::RectangleShape barBg(sf::Vector2f(barW, barH));
+            barBg.setPosition(valueX, y + 6.f);
+            barBg.setFillColor(sf::Color(50, 50, 50));
+            barBg.setOutlineColor(sel ? sf::Color::Yellow : sf::Color::Black);
+            barBg.setOutlineThickness(2.f);
+            window.draw(barBg);
+
+            sf::RectangleShape barFill(sf::Vector2f(barW * vol / 100.f, barH));
+            barFill.setPosition(valueX, y + 6.f);
+            barFill.setFillColor(sel ? sf::Color(240, 200, 50) : sf::Color(60, 200, 60));
+            window.draw(barFill);
+
+            settingsText.setString(value);
+            settingsText.setFillColor(col);
+            settingsText.setOrigin(0.f, 0.f);
+            settingsText.setPosition(valueX + barW + 18.f, y);
+            window.draw(settingsText);
+        }
+        else if (!value.empty()) {
+            settingsText.setString(wait ? "PRESS A KEY..." : value);
+            settingsText.setFillColor(wait ? sf::Color(255, 140, 60) : col);
+            settingsText.setPosition(valueX, y);
+            window.draw(settingsText);
+        }
+    }
+
+    hintText.setString(waitingForKey
+        ? "PRESS NEW KEY   (ESC - CANCEL)"
+        : "UP/DOWN - select    LEFT/RIGHT - change volume    ENTER - rebind key    ESC - back");
+    sf::FloatRect b = hintText.getLocalBounds();
+    hintText.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+    hintText.setPosition(SCREEN_WIDTH / 2.f, SCREEN_HEIGHT - 30.f);
+    window.draw(hintText);
+    hintText.setOrigin(0.f, 0.f);
+}
+
 void Game::Run() {
     window.setMouseCursorVisible(false);
     ResetMouse();
@@ -173,14 +379,12 @@ void Game::Run() {
             if (currentState == GameState::Menu) {
                 if (event.type == sf::Event::KeyPressed) {
                     if (event.key.code == sf::Keyboard::Up || event.key.code == sf::Keyboard::W) {
-                        menuSelection--;
+                        menuSelection = (menuSelection + 2) % 3;
                         audio.Play("menu_move");
-                        if (menuSelection < 0) menuSelection = 1;
                     }
                     if (event.key.code == sf::Keyboard::Down || event.key.code == sf::Keyboard::S) {
-                        menuSelection++;
+                        menuSelection = (menuSelection + 1) % 3;
                         audio.Play("menu_move");
-                        if (menuSelection > 1) menuSelection = 0;
                     }
                     if (event.key.code == sf::Keyboard::Enter) {
                         if (menuSelection == 0) {
@@ -191,23 +395,27 @@ void Game::Run() {
                             window.setMouseCursorVisible(false);
                             ResetMouse();
                         }
+                        else if (menuSelection == 1) {
+                            OpenSettings(GameState::Menu);
+                        }
                         else {
                             window.close();
                         }
                     }
                 }
             }
+            else if (currentState == GameState::Settings) {
+                HandleSettingsEvent(event);
+            }
             else if (currentState == GameState::Paused) {
                 if (event.type == sf::Event::KeyPressed) {
                     if (event.key.code == sf::Keyboard::Up || event.key.code == sf::Keyboard::W) {
-                        pauseSelection--;
+                        pauseSelection = (pauseSelection + 2) % 3;
                         audio.Play("menu_move");
-                        if (pauseSelection < 0) pauseSelection = 1;
                     }
                     if (event.key.code == sf::Keyboard::Down || event.key.code == sf::Keyboard::S) {
-                        pauseSelection++;
+                        pauseSelection = (pauseSelection + 1) % 3;
                         audio.Play("menu_move");
-                        if (pauseSelection > 1) pauseSelection = 0;
                     }
                     if (event.key.code == sf::Keyboard::Enter) {
                         if (pauseSelection == 0) {
@@ -216,6 +424,9 @@ void Game::Run() {
                             currentState = GameState::Playing;
                             window.setMouseCursorVisible(false);
                             ResetMouse();
+                        }
+                        else if (pauseSelection == 1) {
+                            OpenSettings(GameState::Paused);
                         }
                         else {
                             audio.ClearAmbient();
@@ -260,6 +471,7 @@ void Game::Run() {
             }
             else if (currentState == GameState::Playing) {
                 if (event.type == sf::Event::KeyPressed) {
+                    const Settings& cfg = Settings::Get();
                     if (event.key.code == sf::Keyboard::Escape) {
                         audio.PauseMusic();
                         audio.SetAmbientPaused(true);
@@ -267,8 +479,8 @@ void Game::Run() {
                         window.setMouseCursorVisible(true);
                         pauseSelection = 0;
                     }
-                    if (event.key.code == sf::Keyboard::M) showMinimap = !showMinimap;
-                    if (event.key.code == sf::Keyboard::R) player.StartReload();
+                    if (event.key.code == cfg.Key(Action::Map)) showMinimap = !showMinimap;
+                    if (event.key.code == cfg.Key(Action::Reload)) player.StartReload();
                 }
             }
         }
@@ -277,21 +489,16 @@ void Game::Run() {
 
         if (currentState == GameState::Menu) {
             window.draw(menuBgSprite);
+            darkOverlay.setFillColor(sf::Color(0, 0, 0, 150));
             window.draw(darkOverlay);
+            menuTitle.setString("ROOT EVIL");
+            menuTitle.setFillColor(sf::Color::Red);
+            CenterText(menuTitle, SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f - 180.f);
             window.draw(menuTitle);
-
-            if (menuSelection == 0) {
-                menuHint.setString("> START GAME <\n   EXIT   ");
-                menuHint.setFillColor(sf::Color::Yellow);
-            }
-            else {
-                menuHint.setString("   START GAME   \n> EXIT <");
-                menuHint.setFillColor(sf::Color::White);
-            }
-            sf::FloatRect bounds = menuHint.getLocalBounds();
-            menuHint.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
-            menuHint.setPosition(SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f + 20.f);
-            window.draw(menuHint);
+            DrawList(menuHint, { "START GAME", "SETTINGS", "EXIT" }, menuSelection, SCREEN_HEIGHT / 2.f + 30.f);
+        }
+        else if (currentState == GameState::Settings) {
+            DrawSettings();
         }
         else if (currentState == GameState::Playing) {
             UpdatePlaying(dt);
@@ -309,19 +516,7 @@ void Game::Run() {
             darkOverlay.setFillColor(sf::Color(0, 0, 0, 180));
             window.draw(darkOverlay);
             window.draw(pauseTitle);
-
-            if (pauseSelection == 0) {
-                pauseHint.setString("> RESUME <\n  EXIT  ");
-                pauseHint.setFillColor(sf::Color::Yellow);
-            }
-            else {
-                pauseHint.setString("  RESUME  \n> EXIT <");
-                pauseHint.setFillColor(sf::Color::White);
-            }
-            sf::FloatRect b = pauseHint.getLocalBounds();
-            pauseHint.setOrigin(b.left + b.width / 2.0f, b.top + b.height / 2.0f);
-            pauseHint.setPosition(SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f + 20.f);
-            window.draw(pauseHint);
+            DrawList(pauseHint, { "RESUME", "SETTINGS", "EXIT" }, pauseSelection, SCREEN_HEIGHT / 2.f + 30.f);
         }
         else if (currentState == GameState::GameOver) {
             window.draw(menuBgSprite);
@@ -336,32 +531,14 @@ void Game::Run() {
                 menuTitle.setString("YOU DIED");
                 menuTitle.setFillColor(sf::Color::Red);
             }
-            {
-                sf::FloatRect tb = menuTitle.getLocalBounds();
-                menuTitle.setOrigin(tb.left + tb.width / 2.0f, tb.top + tb.height / 2.0f);
-                menuTitle.setPosition(SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f - 180.f);
-            }
+            CenterText(menuTitle, SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f - 180.f);
 
             gameOverScoreText.setString("Your score: " + std::to_string(score));
-            sf::FloatRect scoreBounds = gameOverScoreText.getLocalBounds();
-            gameOverScoreText.setOrigin(scoreBounds.left + scoreBounds.width / 2.0f, scoreBounds.top + scoreBounds.height / 2.0f);
-            gameOverScoreText.setPosition(SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f + 100.f);
-
-            if (gameOverSelection == 0) {
-                menuHint.setString("> RESTART <\n  MAIN MENU  ");
-                menuHint.setFillColor(sf::Color::Yellow);
-            }
-            else {
-                menuHint.setString("  RESTART  \n> MAIN MENU <");
-                menuHint.setFillColor(sf::Color::White);
-            }
-            sf::FloatRect bounds = menuHint.getLocalBounds();
-            menuHint.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
-            menuHint.setPosition(SCREEN_WIDTH / 2.0f, SCREEN_HEIGHT / 2.0f + 20.f);
+            CenterText(gameOverScoreText, SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f + 100.f);
 
             window.draw(menuTitle);
             window.draw(gameOverScoreText);
-            window.draw(menuHint);
+            DrawList(menuHint, { "RESTART", "MAIN MENU" }, gameOverSelection, SCREEN_HEIGHT / 2.f + 10.f);
         }
 
         window.display();
@@ -619,9 +796,17 @@ void Game::DrawHUD() {
         messageText.setPosition(SCREEN_WIDTH / 2.f, SCREEN_HEIGHT / 2.f + 80.f);
         window.draw(messageText);
     }
+
+    // постоянная подсказка по клавишам (в левом нижнем углу)
+    const Settings& cfg = Settings::Get();
+    hintText.setString("[" + Settings::KeyName(cfg.Key(Action::Map)) + "] " + (showMinimap ? "HIDE MAP" : "MAP") +
+        "    [" + Settings::KeyName(cfg.Key(Action::Reload)) + "] RELOAD    [ESC] PAUSE");
+    hintText.setOrigin(0.f, 0.f);
+    hintText.setPosition(20.f, SCREEN_HEIGHT - 36.f);
+    window.draw(hintText);
 }
 
-// Миникарта (клавиша M): показывает только уже увиденные клетки
+// Миникарта (по клавише карты): показывает только уже увиденные клетки
 void Game::DrawMinimap() {
     const float cell = 5.f;
     const float ox = SCREEN_WIDTH - MAP_WIDTH * cell - 16.f, oy = 16.f;

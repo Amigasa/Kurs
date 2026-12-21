@@ -11,6 +11,7 @@
 #include "Pickup.h"
 #include "Assets.h"
 #include "AudioManager.h"
+#include "Settings.h"
 
 class Game {
 public:
@@ -23,10 +24,17 @@ private:
     void UpdatePlaying(float dt);
     void FireShotgun();
 
+    // настройки
+    void OpenSettings(GameState from);
+    void CloseSettings();
+    void HandleSettingsEvent(const sf::Event& event);
+    void DrawSettings();
+
     // отрисовка
     void RenderWorld();
     void DrawHUD();
     void DrawMinimap();
+    void DrawList(sf::Text& t, const std::vector<std::string>& items, int sel, float centerY);
 
     // вспомогательное
     void ResetMouse();
@@ -49,6 +57,7 @@ private:
     sf::Font font;
     sf::Text hudText;
     sf::Text messageText;
+    sf::Text hintText;
     sf::Clock clock;
     std::mt19937 rng;
 
@@ -59,6 +68,8 @@ private:
     sf::Text pauseTitle;
     sf::Text pauseHint;
     sf::Text gameOverScoreText;
+    sf::Text settingsTitle;
+    sf::Text settingsText;
 
     sf::RectangleShape healthBarBg;
     sf::RectangleShape healthBarFill;
@@ -72,6 +83,11 @@ private:
     int menuSelection = 0;
     int pauseSelection = 0;
     int gameOverSelection = 0;
+
+    // настройки
+    GameState settingsReturn = GameState::Menu; // куда вернуться (меню или пауза)
+    int settingsSelection = 0;
+    bool waitingForKey = false;                 // ждём нажатия новой клавиши
 
     int score = 0;
     bool isVictory = false;

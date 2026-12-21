@@ -1,6 +1,7 @@
 #include "AudioManager.h"
 #include <iostream>
 #include <cmath>
+#include <algorithm>
 
 AudioManager::AudioManager() : pool(24) {
     // Загружаем все эффекты заранее, чтобы первый выстрел не "подвисал"
@@ -49,7 +50,7 @@ void AudioManager::Play(const std::string& name, float volume, float pitch) {
     s->setRelativeToListener(true); // звук "в голове" игрока
     s->setPosition(0.f, 0.f, 0.f);
     s->setAttenuation(0.f);
-    s->setVolume(volume);
+    s->setVolume(volume * sfxVolume / 100.f);
     s->setPitch(pitch);
     s->setLoop(false);
     s->play();
@@ -64,7 +65,7 @@ void AudioManager::PlayAt(const std::string& name, sf::Vector2f pos, float volum
     s->setPosition(pos.x, 0.f, pos.y); // карта (x, y) -> мир SFML (x, z)
     s->setMinDistance(1.5f);
     s->setAttenuation(1.2f);
-    s->setVolume(volume);
+    s->setVolume(volume * sfxVolume / 100.f);
     s->setPitch(0.92f + 0.16f * (std::fmod(pos.x * 13.37f + pos.y * 7.1f, 1.f))); // чуть разная высота
     s->setLoop(false);
     s->play();
@@ -89,6 +90,16 @@ void AudioManager::StopMusic() { music.stop(); currentMusic.clear(); }
 void AudioManager::PauseMusic() { if (music.getStatus() == sf::Music::Playing) music.pause(); }
 void AudioManager::ResumeMusic() { if (music.getStatus() == sf::Music::Paused) music.play(); }
 
+void AudioManager::SetMusicVolume(float v) {
+    musicVolume = std::max(0.f, std::min(100.f, v));
+    music.setVolume(musicVolume);
+}
+
+void AudioManager::SetSfxVolume(float v) {
+    sfxVolume = std::max(0.f, std::min(100.f, v));
+    for (auto& a : ambient) a.sound->setVolume(a.baseVolume * sfxVolume / 100.f);
+}
+
 void AudioManager::SetListener(sf::Vector2f pos, float angle) {
     sf::Listener::setPosition(pos.x, 0.f, pos.y);
     sf::Listener::setDirection(std::cos(angle), 0.f, std::sin(angle));
@@ -107,23 +118,26 @@ void AudioManager::SetupAmbient(const Level& level) {
         s->setPosition(pos.x, 0.f, pos.y);
         s->setMinDistance(minDist);
         s->setAttenuation(1.0f);
-        s->setVolume(volume);
+        s->setVolume(volume * sfxVolume / 100.f);
         s->play();
-        ambient.push_back(std::move(s));
-    };
+        AmbientSound a;
+        a.sound = std::move(s);
+        a.baseVolume = volume;
+        ambient.push_back(std::move(a));
+        };
     for (const Room& r : level.rooms)
         if (r.type == RoomType::Secret) addLoop("magic_loop", r.Center(), 90.f, 2.5f);
     addLoop("exit_hum", level.exitPos, 70.f, 2.f);
 }
 
 void AudioManager::SetAmbientPaused(bool paused) {
-    for (auto& s : ambient) {
-        if (paused) s->pause();
-        else if (s->getStatus() == sf::Sound::Paused) s->play();
+    for (auto& a : ambient) {
+        if (paused) a.sound->pause();
+        else if (a.sound->getStatus() == sf::Sound::Paused) a.sound->play();
     }
 }
 
 void AudioManager::ClearAmbient() {
-    for (auto& s : ambient) s->stop();
+    for (auto& a : ambient) a.sound->stop();
     ambient.clear();
 }

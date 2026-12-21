@@ -64,5 +64,6 @@ enum class GameState {
     Menu,
     Playing,
     Paused,
-    GameOver
+    GameOver,
+    Settings
 };
