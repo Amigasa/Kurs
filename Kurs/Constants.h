@@ -1,9 +1,17 @@
 #pragma once
 #include <cmath>
 
-// Экран
+// Логический размер экрана (16:9). Интерфейс, миникарта и 3D-кадр считаются в нём,
+// а окно просто растягивает картинку, так что всё масштабируется само.
 const int SCREEN_WIDTH = 1024;
-const int SCREEN_HEIGHT = 600;
+const int SCREEN_HEIGHT = 576;
+
+// Реальное окно
+const int WINDOW_WIDTH = 1920;
+const int WINDOW_HEIGHT = 1080;
+const bool FULLSCREEN = true;      // false = обычное окно WINDOWED_WIDTH x WINDOWED_HEIGHT
+const int WINDOWED_WIDTH = 1280;
+const int WINDOWED_HEIGHT = 720;
 
 // 3D-сцена рисуется в уменьшенном буфере и растягивается на окно.
 // Это быстрее и даёт приятный "ретро" пиксельный вид. Поставь 1 для полного разрешения.

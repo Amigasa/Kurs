@@ -1,5 +1,6 @@
 #pragma once
 #include <SFML/Window.hpp>
+#include "Constants.h"
 #include <algorithm>
 #include <fstream>
 #include <string>
@@ -11,6 +12,7 @@ enum class Action { Forward, Back, Left, Right, Sprint, Reload, Map, Count };
 struct Settings {
     float musicVolume = 40.f;  // 0..100
     float sfxVolume = 100.f;   // 0..100
+    bool fullscreen = FULLSCREEN;
     sf::Keyboard::Key keys[(int)Action::Count];
 
     static Settings& Get() {
@@ -32,6 +34,7 @@ struct Settings {
     void ResetAll() {
         musicVolume = 40.f;
         sfxVolume = 100.f;
+        fullscreen = FULLSCREEN;
         ResetKeys();
     }
 
@@ -111,6 +114,7 @@ struct Settings {
         if (!f) return;
         f << "music " << musicVolume << "\n";
         f << "sfx " << sfxVolume << "\n";
+        f << "fullscreen " << (fullscreen ? 1 : 0) << "\n";
         for (int i = 0; i < (int)Action::Count; i++) f << "key " << i << " " << (int)keys[i] << "\n";
     }
 
@@ -124,6 +128,9 @@ struct Settings {
             }
             else if (tag == "sfx") {
                 float v; if (f >> v) sfxVolume = std::max(0.f, std::min(100.f, v));
+            }
+            else if (tag == "fullscreen") {
+                int v; if (f >> v) fullscreen = (v != 0);
             }
             else if (tag == "key") {
                 int a, c;

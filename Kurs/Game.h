@@ -29,6 +29,7 @@ private:
     void CloseSettings();
     void HandleSettingsEvent(const sf::Event& event);
     void DrawSettings();
+    void ApplyDisplayMode(); // (пере)создаёт окно: полный экран или оконный режим
 
     // отрисовка
     void RenderWorld();

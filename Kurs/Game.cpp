@@ -17,13 +17,17 @@ namespace {
         t.setPosition(x, y);
     }
 
-    const int SETTINGS_ROWS = 2 + (int)Action::Count + 2; // 2 громкости + клавиши + сброс + назад
-    const int ROW_RESET = 2 + (int)Action::Count;
+    // строки меню настроек: 0 музыка, 1 эффекты, 2 режим экрана, далее клавиши, сброс, назад
+    const int ROW_DISPLAY = 2;
+    const int ROW_KEYS = 3;
+    const int ROW_RESET = ROW_KEYS + (int)Action::Count;
     const int ROW_BACK = ROW_RESET + 1;
+    const int SETTINGS_ROWS = ROW_BACK + 1;
 }
 
-Game::Game() : window(sf::VideoMode(SCREEN_WIDTH, SCREEN_HEIGHT), "RootEvil - Raycaster"), rng(std::random_device{}()) {
-    window.setFramerateLimit(60);
+Game::Game() : rng(std::random_device{}()) {
+    Settings::Get().Load();   // режим экрана нужен до создания окна
+    ApplyDisplayMode();
 
     // Настройки (громкость, клавиши) из settings.cfg
     Settings& cfg = Settings::Get();
@@ -165,7 +169,8 @@ void Game::StartNewGame() {
 }
 
 void Game::ResetMouse() {
-    sf::Mouse::setPosition(sf::Vector2i(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2), window);
+    sf::Vector2u ws = window.getSize(); // мышь меряется в пикселях окна, а не в логических
+    sf::Mouse::setPosition(sf::Vector2i((int)ws.x / 2, (int)ws.y / 2), window);
 }
 
 void Game::ShowMessage(const std::string& text, sf::Color color) {
@@ -203,6 +208,22 @@ void Game::DrawList(sf::Text& t, const std::vector<std::string>& items, int sel,
     }
 }
 
+// Окно: 1920x1080 на весь экран (если режим доступен), иначе обычное окно
+void Game::ApplyDisplayMode() {
+    Settings& cfg = Settings::Get();
+    sf::VideoMode mode(WINDOW_WIDTH, WINDOW_HEIGHT);
+    if (cfg.fullscreen && !mode.isValid()) cfg.fullscreen = false; // такого режима нет - оконный
+
+    if (cfg.fullscreen)
+        window.create(mode, "RootEvil - Raycaster", sf::Style::Fullscreen);
+    else
+        window.create(sf::VideoMode(WINDOWED_WIDTH, WINDOWED_HEIGHT), "RootEvil - Raycaster", sf::Style::Titlebar | sf::Style::Close);
+
+    // Весь код рисует в логических координатах SCREEN_WIDTH x SCREEN_HEIGHT
+    window.setView(sf::View(sf::FloatRect(0.f, 0.f, (float)SCREEN_WIDTH, (float)SCREEN_HEIGHT)));
+    window.setFramerateLimit(60);
+}
+
 // НАСТРОЙКИ
 void Game::OpenSettings(GameState from) {
     settingsReturn = from;
@@ -228,7 +249,7 @@ void Game::HandleSettingsEvent(const sf::Event& event) {
     if (waitingForKey) {
         if (key == sf::Keyboard::Escape) { waitingForKey = false; return; }
         if (Settings::IsReserved(key)) { audio.Play("menu_move"); return; } // эти клавиши заняты
-        cfg.Rebind((Action)(settingsSelection - 2), key);
+        cfg.Rebind((Action)(settingsSelection - ROW_KEYS), key);
         waitingForKey = false;
         audio.Play("menu_select");
         return;
@@ -253,14 +274,29 @@ void Game::HandleSettingsEvent(const sf::Event& event) {
             audio.SetSfxVolume(cfg.sfxVolume);
             audio.Play("shotgun_fire", 60.f); // пример громкости эффектов
         }
+        else if (settingsSelection == ROW_DISPLAY) {
+            cfg.fullscreen = !cfg.fullscreen;
+            ApplyDisplayMode();
+            window.setMouseCursorVisible(true);
+        }
     }
     else if (key == sf::Keyboard::Enter) {
-        if (settingsSelection >= 2 && settingsSelection < ROW_RESET) {
+        if (settingsSelection == ROW_DISPLAY) {
+            cfg.fullscreen = !cfg.fullscreen;
+            ApplyDisplayMode();
+            window.setMouseCursorVisible(true);
+        }
+        else if (settingsSelection >= ROW_KEYS && settingsSelection < ROW_RESET) {
             waitingForKey = true;
             audio.Play("menu_select");
         }
         else if (settingsSelection == ROW_RESET) {
+            bool wasFullscreen = cfg.fullscreen;
             cfg.ResetAll();
+            if (wasFullscreen != cfg.fullscreen) {
+                ApplyDisplayMode();
+                window.setMouseCursorVisible(true);
+            }
             audio.SetMusicVolume(cfg.musicVolume);
             audio.SetSfxVolume(cfg.sfxVolume);
             audio.Play("menu_select");
@@ -289,13 +325,17 @@ void Game::DrawSettings() {
     window.draw(darkOverlay);
     window.draw(settingsTitle);
 
-    const float labelX = 230.f, valueX = 640.f, y0 = 110.f, step = 38.f;
+    const float labelX = 230.f, valueX = 640.f, y0 = 100.f, step = 34.f;
     for (int i = 0; i < SETTINGS_ROWS; i++) {
         std::string label, value;
         if (i == 0) { label = "MUSIC VOLUME"; value = VolumeBar(cfg.musicVolume); }
         else if (i == 1) { label = "SOUND EFFECTS VOLUME"; value = VolumeBar(cfg.sfxVolume); }
+        else if (i == ROW_DISPLAY) {
+            label = "DISPLAY MODE";
+            value = cfg.fullscreen ? "< FULLSCREEN >" : "< WINDOWED >";
+        }
         else if (i < ROW_RESET) {
-            Action a = (Action)(i - 2);
+            Action a = (Action)(i - ROW_KEYS);
             label = Settings::ActionName(a);
             value = Settings::KeyName(cfg.Key(a));
         }
@@ -356,7 +396,7 @@ void Game::DrawSettings() {
 
     hintText.setString(waitingForKey
         ? "PRESS NEW KEY   (ESC - CANCEL)"
-        : "UP/DOWN - select    LEFT/RIGHT - change volume    ENTER - rebind key    ESC - back");
+        : "UP/DOWN - select    LEFT/RIGHT - change    ENTER - rebind key    ESC - back");
     sf::FloatRect b = hintText.getLocalBounds();
     hintText.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
     hintText.setPosition(SCREEN_WIDTH / 2.f, SCREEN_HEIGHT - 30.f);
@@ -555,8 +595,9 @@ void Game::UpdatePlaying(float dt) {
     // Мышь: поворот и наклон взгляда
     if (window.hasFocus()) {
         sf::Vector2i m = sf::Mouse::getPosition(window);
-        float dx = (float)(m.x - SCREEN_WIDTH / 2);
-        float dy = (float)(m.y - SCREEN_HEIGHT / 2);
+        sf::Vector2u ws = window.getSize();
+        float dx = (float)(m.x - (int)ws.x / 2);
+        float dy = (float)(m.y - (int)ws.y / 2);
         if (dx != 0.f || dy != 0.f) {
             player.Look(dx * MOUSE_SENS_X, -dy * MOUSE_SENS_Y);
             ResetMouse();
